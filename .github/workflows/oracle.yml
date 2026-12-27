@@ -1,0 +1,64 @@
+name: Integración de Docker y Oracle Free
+on:
+  pull_request:
+    branches:
+      - feature/fundamentos
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oracle-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  oracle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Probar el recorrido de la academia sobre Oracle Free
+        run: bash scripts/oracle-check.sh
+      - name: Validar el proxy HTTPS con un certificado efímero
+        shell: bash
+        run: |
+          set -euo pipefail
+          directory=$(mktemp -d)
+          trap 'rm -f "$directory/fullchain.pem" "$directory/privkey.pem"; rmdir "$directory"' EXIT
+          openssl req -x509 -newkey rsa:2048 -days 1 -nodes -subj /CN=academia.example.org \
+            -keyout "$directory/privkey.pem" -out "$directory/fullchain.pem" 2>/dev/null
+          docker run --rm --network none --entrypoint nginx \
+            -v "$PWD/deploy/academia.conf:/etc/nginx/conf.d/default.conf:ro" \
+            -v "$directory:/etc/letsencrypt/live/academia.example.org:ro" nginx:stable-alpine -t
+      - name: Comprobar el arranque desde un clon con Docker Compose
+        timeout-minutes: 8
+        shell: bash
+        run: |
+          set -euo pipefail
+          export COMPOSE_PROJECT_NAME="prueba-yeff-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          initial=$(openssl rand -hex 24)
+          printf '::add-mask::%s\n' "$initial"
+          result=$(mktemp)
+          cleanup() {
+            docker ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" | xargs -r docker stop >/dev/null
+            docker compose down --volumes
+            rm -f "$result"
+          }
+          trap cleanup EXIT
+          printf '%s\n%s\n' "$initial" "$initial" | bash iniciar.sh --docker &
+          startup=$!
+          for _ in {1..180}; do
+            kill -0 "$startup" || { echo "Falló el inicio del contenedor."; exit 1; }
+            if curl -fs --max-time 3 http://127.0.0.1:8080/banco-1.enc -o "$result"; then
+              cmp "$result" frontend/public/banco-1.enc
+              curl -fs http://127.0.0.1:8080/api/auth/csrf | grep -q headerName
+              echo "Aplicación y banco cifrado disponibles en localhost."
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1

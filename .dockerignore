@@ -1,0 +1,11 @@
+**
+!frontend/
+!frontend/src/**
+!frontend/public/**
+!frontend/e2e/**
+!frontend/*.json
+!frontend/*.ts
+!frontend/index.html
+!backend/
+!backend/src/**
+!backend/pom.xml
