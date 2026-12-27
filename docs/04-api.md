@@ -14,6 +14,7 @@ Con el servidor detenido, iniciá con `YEFF_API_DOCS=true bash scripts/iniciar.s
 
 | Método y ruta | Cuerpo | Respuesta |
 |---|---|---|
+| `GET /health/ready` | — | Pública. 200 · `{"status":"UP"}` cuando el servicio y la base con el profesor activo están listos. 503 · `{"status":"DOWN"}` mientras no lo estén. No crea una sesión. |
 | `GET /auth/csrf` | — | 200 · `{token, headerName}`. Disponible antes del acceso. |
 | `POST /auth/login` | `{username, password, deviceName?}` | 200 · `{username, displayName, role}`. Si el navegador requiere aprobación, 428 para solicitar nombre o 202 con `{confirmation}` al quedar pendiente. |
 | `GET /auth/me` | — | 200 · Perfil de la sesión actual. |

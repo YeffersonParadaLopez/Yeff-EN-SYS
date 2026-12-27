@@ -6,6 +6,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -18,6 +19,7 @@ final class CurrentAccountFilter extends OncePerRequestFilter {
     // La misma lista rige tanto la autorización por rol como la invalidación de las sesiones antiguas.
     private static final PathPatternRequestMatcher.Builder PATHS = PathPatternRequestMatcher.withDefaults();
     private static final RequestMatcher API = PATHS.matcher("/api/**");
+    static final RequestMatcher READINESS = PATHS.matcher(HttpMethod.GET, ReadinessController.PATH);
     static final RequestMatcher DOCUMENTATION = new OrRequestMatcher(
             PATHS.matcher("/v3/api-docs"), PATHS.matcher("/v3/api-docs/**"), PATHS.matcher("/v3/api-docs.yaml"),
             PATHS.matcher("/swagger-ui/**"), PATHS.matcher("/swagger-ui.html"), PATHS.matcher("/webjars/**"));
@@ -33,6 +35,7 @@ final class CurrentAccountFilter extends OncePerRequestFilter {
     // La cookie del alumno se limita a /api. Su ausencia en otras rutas no debe cerrar la sesión.
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
+        if (READINESS.matches(request)) return true;
         if (API.matches(request)) return false;
         if (!DOCUMENTATION.matches(request)) return true;
         var auth = SecurityContextHolder.getContext().getAuthentication();

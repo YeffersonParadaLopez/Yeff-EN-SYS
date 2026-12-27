@@ -68,6 +68,7 @@ class SecurityConfiguration {
             .addFilterAfter(new CurrentAccountFilter(users), SecurityContextHolderFilter.class)
             .authorizeHttpRequests(rules -> rules
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                .requestMatchers(CurrentAccountFilter.READINESS).permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers("/api/auth/me", "/api/auth/password", "/api/auth/logout").authenticated()
