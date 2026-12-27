@@ -154,7 +154,7 @@ test("Una salida invalida solo el examen y el profesor resuelve una respuesta ab
   await expect(page.getByRole("article")).toContainText("Inglés cotidiano");
   await button(page, "Revisión").click();
   const policy = page.getByRole("checkbox", { name: /Reiniciar el intento/ });
-  await policy.check();
+  await policy.click();
   await expect(policy).toBeChecked();
 
   const student = await browser.newPage({
@@ -220,6 +220,81 @@ test("Una salida invalida solo el examen y el profesor resuelve una respuesta ab
     await expect(page.getByRole("article")).toContainText(
       "Publicada · versión 2",
     );
+  } finally {
+    await student.close();
+  }
+});
+
+test("El profesor importa un banco y reparte la práctica en dos apartados consecutivos", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await newClass(page);
+  const dialog = page.getByRole("dialog");
+  const username = "demo_" + randomBytes(5).toString("hex");
+  const password = randomBytes(20).toString("base64url");
+  await button(page, "Agregar alumno").click();
+  await dialog.getByLabel(/Nombre/).fill("Estudiante de prueba");
+  await dialog.getByLabel(/^Usuario/).fill(username);
+  await dialog.getByLabel("Contraseña inicial", { exact: true }).fill(password);
+  await button(dialog, "Agregar alumno").click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: /^Sesiones/ }).click();
+  await button(page, "Importar").click();
+  const parts = ["Práctica guiada", "Integración"];
+  const lesson = {
+    title: "Dos apartados",
+    questionsPerAttempt: 1,
+    questions: parts.flatMap((section) =>
+      ["A", "B"].map((k) => ({
+        section,
+        topic: "Saludos",
+        prompt: section + " " + k + ". Saludá en inglés.",
+        difficulty: 1,
+        answers: ["Hello"],
+        explanation: "Hello es un saludo.",
+      })),
+    ),
+  };
+  await dialog.getByLabel("Archivo de sesiones").setInputFiles({
+    name: "ejemplo.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify([lesson])),
+  });
+  await button(dialog, "Guardar como borradores").click();
+  const entry = page.getByRole("article");
+  await expect(entry).toContainText("Dos apartados");
+  await button(entry, "Editar").click();
+  await dialog
+    .getByRole("checkbox", { name: "Dividir la práctica por apartados" })
+    .check();
+  await button(dialog, "Publicar sesión").click();
+  await expect(entry).toContainText("Publicada · versión 1");
+  const student = await browser.newPage({ baseURL });
+  try {
+    await enter(student, username, password);
+    for (const [index, part] of parts.entries()) {
+      await expect(
+        student.getByText("Apartado " + (index + 1) + " de 2 · " + part),
+      ).toBeVisible();
+      await button(student, "Practicar").click();
+      await expect(
+        student.getByRole("heading", { name: part, exact: true }),
+      ).toBeVisible();
+      await student.getByRole("textbox").fill("hello");
+      await button(student, "Comprobar").click();
+      await expect(student.getByText("¡Correcto!")).toBeVisible();
+      await button(
+        student.getByRole("article"),
+        "Volver a mis sesiones",
+      ).click();
+      if (index === 0) {
+        await expect(student.getByText(/Apartado 2 de 2/)).toBeVisible();
+        await student.reload();
+      }
+    }
+    await expect(button(student, "Iniciar evaluación")).toBeVisible();
   } finally {
     await student.close();
   }
