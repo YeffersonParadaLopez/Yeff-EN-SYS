@@ -333,3 +333,50 @@ button.plain[aria-pressed="true"] {
 .section-config input[type="number"] {
   max-width: 8rem;
 }
+.bank-unlock {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  background: #f1f4ff;
+  padding: 18px;
+  border: 1px solid #d8dffb;
+  border-radius: 14px;
+}
+.bank-unlock h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--blue);
+}
+.key-picker:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  min-height: 44px;
+  padding: 9px 14px;
+  color: white;
+  background: var(--blue);
+  border-radius: 10px;
+  font-size: 0.93rem;
+  font-weight: 750;
+}
+.key-picker[hidden] {
+  display: none;
+}
+.key-picker:hover {
+  background: #233cae;
+}
+.key-picker:focus-within {
+  outline: 3px solid #b37905;
+  outline-offset: 3px;
+}
+.key-picker input[type="file"] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}

@@ -6,6 +6,7 @@ import {
   ClipboardPlus,
   FileUp,
   Film,
+  KeyRound,
   PenLine,
   Plus,
 } from "lucide-react";
@@ -15,6 +16,7 @@ import { ErrorText, Modal, Success } from "./ui";
 import type { Catalog, Draft, Group } from "./domain";
 import { Editor } from "./Editor";
 import { VideoAdmin } from "./Video";
+import { unlockFirstBlock } from "./PrivateBank";
 
 type Props = { group: Group; groups: Group[]; refresh: () => void };
 type Action =
@@ -339,6 +341,7 @@ export function CatalogPanel({ group, groups, refresh }: Props) {
       )}
       {modal?.kind === "import" && (
         <ImportBatch
+          groups={groups}
           path={path}
           free={30 - entries.length}
           close={close}
@@ -415,11 +418,13 @@ export function readBatch(text: string, csv: boolean): Draft[] {
 }
 
 function ImportBatch({
+  groups,
   path,
   free,
   close,
   done,
 }: {
+  groups: Group[];
   path: string;
   free: number;
   close: () => void;
@@ -427,51 +432,158 @@ function ImportBatch({
 }) {
   const task = useTask(),
     [items, setItems] = useState<Draft[]>([]),
-    [publish, setPublish] = useState(false);
+    [publish, setPublish] = useState(false),
+    [unlocked, setUnlocked] = useState(false);
+  const sources = groups
+    .flatMap((g) =>
+      (g.blocks || [])
+        .filter((b) => !b.archived)
+        .map((b) => ({
+          url: blockPath(g.id, b.number),
+          name: g.name + " · " + b.title,
+        })),
+    )
+    .filter((b) => b.url !== path);
+  function prepare(load: () => Promise<Draft[]>, bundled = false) {
+    setUnlocked(false);
+    setItems([]);
+    setPublish(false);
+    void task.run(async () => {
+      const parsed = await load();
+      if (!parsed.length)
+        throw new ApiError(
+          400,
+          "El bloque de origen no tiene sesiones disponibles.",
+        );
+      if (parsed.length > free)
+        throw new ApiError(
+          400,
+          "Quedan " +
+            free +
+            " posiciones. Elegí un bloque con suficiente espacio.",
+        );
+      setItems(parsed);
+      setUnlocked(bundled);
+    });
+  }
+  async function fromBlock(source: string) {
+    const catalog = await get<Catalog[]>(source + "/lessons");
+    const available = catalog.filter((lesson) => !lesson.archived);
+    if (available.length > free)
+      throw new ApiError(
+        400,
+        "El bloque de destino no tiene suficientes posiciones libres.",
+      );
+    const lessons: Draft[] = [];
+    for (const lesson of available)
+      lessons.push(await get<Draft>(pathOf(lesson.id) + "/draft"));
+    return lessons;
+  }
   return (
     <Modal title="Importar sesiones" close={close} busy={task.busy}>
       <div className="stack">
-        <p>
-          Seleccioná el JSON privado del bloque o un archivo CSV. Las sesiones
-          se agregan juntas y en orden.
-        </p>
+        {free === 30 ? (
+          <div className="bank-unlock">
+            <h3>
+              <KeyRound size={19} /> Bloque 1 · 30 sesiones
+            </h3>
+            {unlocked ? (
+              <Success>
+                Banco desbloqueado. Guardá las sesiones para poder usarlas sin
+                volver a elegir la clave.
+              </Success>
+            ) : (
+              <p>
+                Elegí tu archivo de clave privada para abrir el banco incluido.
+                La clave se usa solo en este navegador.
+              </p>
+            )}
+            <label className="key-picker" hidden={unlocked}>
+              Elegir clave privada
+              <input
+                type="file"
+                aria-label="Clave privada del bloque 1"
+                accept=".txt,.key"
+                disabled={task.busy}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file)
+                    prepare(
+                      async () =>
+                        readBatch(await unlockFirstBlock(file), false),
+                      true,
+                    );
+                }}
+              />
+            </label>
+          </div>
+        ) : (
+          <p>
+            Quedan {free} posiciones. Para abrir el banco completo de 30
+            sesiones, creá un bloque vacío.
+          </p>
+        )}
+        {sources.length > 0 && (
+          <details>
+            <summary>Copiar desde otro bloque</summary>
+            <p>
+              Se copiará el borrador más reciente de cada sesión sin archivar o,
+              si no hay borrador, su versión publicada. Los videos, alumnos y
+              resultados se mantienen separados.
+            </p>
+            <label>
+              Bloque de origen
+              <select
+                aria-label="Bloque de origen"
+                disabled={task.busy}
+                defaultValue=""
+                onChange={(e) => {
+                  const source = e.target.value;
+                  e.target.value = "";
+                  if (source) prepare(() => fromBlock(source));
+                }}
+              >
+                <option value="" disabled>
+                  Elegí un bloque
+                </option>
+                {sources.map((source) => (
+                  <option key={source.url} value={source.url}>
+                    {source.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </details>
+        )}
         <details>
-          <summary>Formato CSV</summary>
-          <p className="question">
-            Usá una fila por pregunta y estas columnas en UTF-8, separadas por
-            comas.{" "}
+          <summary>Importar otro archivo JSON o CSV</summary>
+          <p>
+            Para CSV usá una fila por pregunta en UTF-8, con las columnas{" "}
             <code>sesion,tema,consigna,respuestas,explicacion,cantidad</code>.
-            Separá variantes con | y repetí el mismo título para agrupar las
+            Separá variantes con | y repetí el título para agrupar las
             preguntas.
           </p>
-        </details>
-        <input
-          aria-label="Archivo de sesiones"
-          type="file"
-          accept=".csv,.json"
-          disabled={task.busy}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            setItems([]);
-            if (file)
-              void task.run(async () => {
-                if (file.size > 12000000)
-                  throw new ApiError(400, "El archivo supera los 12 MB.");
-                const parsed = readBatch(
-                  await file.text(),
-                  /\.csv$/i.test(file.name),
-                );
-                if (parsed.length > free)
-                  throw new ApiError(
-                    400,
-                    "Quedan " +
-                      free +
-                      " posiciones. Elegí otro bloque o un archivo más pequeño.",
+          <input
+            aria-label="Archivo de sesiones"
+            type="file"
+            accept=".csv,.json"
+            disabled={task.busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file)
+                prepare(async () => {
+                  if (file.size > 12000000)
+                    throw new ApiError(400, "El archivo supera los 12 MB.");
+                  return readBatch(
+                    await file.text(),
+                    /\.csv$/i.test(file.name),
                   );
-                setItems(parsed);
-              });
-          }}
-        />
+                });
+            }}
+          />
+        </details>
         {items.length > 0 && (
           <>
             <details>
