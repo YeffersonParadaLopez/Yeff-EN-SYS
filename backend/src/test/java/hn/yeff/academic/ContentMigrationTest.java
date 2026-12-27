@@ -35,7 +35,7 @@ class ContentMigrationTest {
                 INSERT INTO attempt_item(attempt_id, item_no, question_id, response_text, is_correct)
                 VALUES(4, 1, 3, 'Hello', 1)
                 """);
-        Flyway.configure().dataSource(ds).target("7").load().migrate();
+        Flyway.configure().dataSource(ds).target("8").load().migrate();
         int matches = db.queryForObject("""
                 SELECT COUNT(*) FROM learning_attempt a
                 JOIN lesson l ON l.id = a.lesson_id
@@ -44,7 +44,7 @@ class ContentMigrationTest {
                 JOIN bank_question q ON q.id = i.question_id AND q.version_no = r.version_no
                 WHERE l.display_order = 2 AND l.current_version = 1 AND r.title = 'Saludos'
                   AND a.voided_at IS NULL AND a.practice_step = 1 AND a.practice_total = 1
-                  AND r.practice_sections_json IS NULL AND i.response_text = 'Hello' AND i.is_correct = 1 AND i.pending_review = 0
+                  AND q.reinforcement_section IS NULL AND r.practice_sections_json IS NULL AND i.response_text = 'Hello' AND i.is_correct = 1 AND i.pending_review = 0
                 """, Integer.class);
         assertThat(matches).isOne();
     }

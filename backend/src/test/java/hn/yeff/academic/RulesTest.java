@@ -30,7 +30,7 @@ class RulesTest {
         for (long round = 1; round <= 4; round++) {
             var bank = LongStream.range(1, 51).mapToObj(id -> new Candidate(id,
                     "Tema " + id % 3, (int) (id % 3 + 1), history.getOrDefault(id, 0L))).toList();
-            var batch = choose(bank, 15, Map.of(), Set.of());
+            var batch = choose(bank, 15, Set.of());
             assertThat(batch).hasSize(15).doesNotHaveDuplicates();
             if (round == 1) {
                 assertThat(batch.stream().filter(id -> id % 3 == 1).count()).isEqualTo(5);
@@ -50,6 +50,15 @@ class RulesTest {
     void reinforcementUsesOnlyMissedTopicsAndPrefersNewQuestions() {
         var bank = List.of(new Candidate(1, "Plural", 1, 3),
                 new Candidate(2, "Plural", 1, 0), new Candidate(3, "Saludos", 1, 0));
-        assertThat(choose(bank, 2, Map.of("Plural", 1), Set.of())).containsExactly(2L);
+        assertThat(reinforce(bank, List.of(new Target("Plural", "", 1)))).containsExactly(2L);
+    }
+
+    @Test
+    void specificRemediationIsReservedBeforeGeneralQuestionsOfTheSameTopic() {
+        var bank = List.of(new Candidate(1, "Saludos", 1, 0, "Guiada"),
+                new Candidate(2, "Saludos", 1, 3, "Intensiva"),
+                new Candidate(3, "Despedidas", 1, 0, "Guiada"));
+        var targets = List.of(new Target("Saludos", "", 1), new Target("Saludos", "Guiada", 2));
+        assertThat(reinforce(bank, targets)).containsExactlyInAnyOrder(1L, 2L);
     }
 }

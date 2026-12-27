@@ -35,7 +35,24 @@ const starts = {
 const back = "Volver a mis sesiones";
 type Current = { lesson: StudentLesson; attempt: Attempt; csrf: Csrf };
 
-export function Learner() {
+type GradedItem = Feedback & {
+  questionId: number;
+  prompt: string;
+  response: string;
+};
+export function Learner({
+  lockAccount,
+}: { lockAccount?: (value: boolean) => void } = {}) {
+  const [history, showHistory] = useState<{
+    attemptId: number;
+    items: GradedItem[];
+  }>();
+  async function inspect(attemptId: number) {
+    const items = await get<GradedItem[]>(
+      "student/attempts/" + attemptId + "/feedback",
+    );
+    showHistory({ attemptId, items });
+  }
   const { items, error, loading, refresh } =
     useList<StudentLesson>("student/lessons");
   const [current, setCurrent] = useState<Current>();
@@ -63,6 +80,7 @@ export function Learner() {
     await resumeExit();
     const csrf = await get<Csrf>("auth/csrf");
     const attempt = await post<Attempt>("student/lessons/" + l.id + "/start");
+    lockAccount?.(attempt.enforceExit);
     setCurrent({ lesson: l, attempt, csrf });
     window.scrollTo(0, 0);
   }
@@ -74,6 +92,7 @@ export function Learner() {
     else openVideo({ lesson: l, clip: clips[0], replay });
   }
   function home() {
+    lockAccount?.(false);
     setCurrent(undefined);
     refresh();
     window.scrollTo(0, 0);
@@ -106,6 +125,24 @@ export function Learner() {
             </div>
           ))}
         </details>
+      )}
+      {history && (
+        <Modal
+          title="Revisión del intento"
+          close={() => showHistory(undefined)}
+          wide
+        >
+          <div className="stack">
+            {history.items.map((q) => (
+              <article className="card" key={q.questionId}>
+                <h3>{q.prompt}</h3>
+                <p>Tu respuesta fue «{q.response}».</p>
+                <Explanation feedback={q} />
+                <Review attempt={history.attemptId} id={q.questionId} />
+              </article>
+            ))}
+          </div>
+        </Modal>
       )}
       {watch && (
         <Modal
@@ -252,12 +289,34 @@ export function Learner() {
                             Resultados · {percent(l.results.at(-1)!)}
                           </summary>
                           {l.results.map((r, index) => (
-                            <p key={r.attemptId}>
-                              Intento {index + 1} · {r.correct}/{r.total}{" "}
-                              <Score result={r} />
-                            </p>
+                            <div key={r.attemptId}>
+                              <p>
+                                Intento {index + 1} · {r.correct}/{r.total}{" "}
+                                <Score result={r} />
+                              </p>
+                              <button
+                                className="plain link"
+                                disabled={task.busy}
+                                onClick={() =>
+                                  task.run(() => inspect(r.attemptId))
+                                }
+                              >
+                                Ver correcciones
+                              </button>
+                            </div>
                           ))}
                         </details>
+                      )}
+                      {l.status === "REINFORCEMENT" && l.results.length > 0 && (
+                        <button
+                          className="secondary"
+                          disabled={task.busy}
+                          onClick={() =>
+                            task.run(() => inspect(l.results.at(-1)!.attemptId))
+                          }
+                        >
+                          Repasar mis errores
+                        </button>
                       )}
                       {l.status !== "PASSED" &&
                         l.status !== "REVIEW_PENDING" && (

@@ -464,6 +464,76 @@ export function Editor({
                         />
                       </label>
                     </div>
+                    <details>
+                      <summary>Etiquetas docentes y refuerzo</summary>
+                      <div className="stack">
+                        <div className="pair">
+                          <label>
+                            Habilidad
+                            <input
+                              maxLength={100}
+                              value={q.skill || ""}
+                              onChange={(e) =>
+                                edit(i, { skill: e.target.value })
+                              }
+                            />
+                          </label>
+                          <label>
+                            Tipo de error
+                            <input
+                              maxLength={100}
+                              value={q.errorType || ""}
+                              onChange={(e) =>
+                                edit(i, { errorType: e.target.value })
+                              }
+                            />
+                          </label>
+                        </div>
+                        <label>
+                          Objetivo
+                          <input
+                            maxLength={100}
+                            value={q.objective || ""}
+                            onChange={(e) =>
+                              edit(i, { objective: e.target.value })
+                            }
+                          />
+                        </label>
+                        {(exam || !separate) && (
+                          <label>
+                            Dirigir el refuerzo a
+                            <select
+                              value={q.reinforcementSection || ""}
+                              onChange={(e) =>
+                                edit(i, {
+                                  reinforcementSection: e.target.value,
+                                })
+                              }
+                            >
+                              <option value="">
+                                Cualquier apartado del mismo tema
+                              </option>
+                              {[
+                                ...new Set([
+                                  q.reinforcementSection,
+                                  ...draft.questions
+                                    .filter(
+                                      (x) => x.topic.trim() === q.topic.trim(),
+                                    )
+                                    .map((x) => x.section?.trim()),
+                                ]),
+                              ]
+                                .filter(Boolean)
+                                .map((s) => (
+                                  <option key={s} value={s}>
+                                    {s}
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+                        )}
+                      </div>
+                    </details>
                     <div className="pair">
                       <label>
                         Tipo

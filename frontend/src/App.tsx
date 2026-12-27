@@ -190,10 +190,12 @@ export function App() {
     [info, setInfo] = useState(""),
     [offline, setOffline] = useState("");
   const navigate = useNavigate();
+  const [inActivity, lockAccount] = useState(false);
   function logout(msg = "") {
     setInfo(msg);
     setUser(null);
     setAccount(false);
+    lockAccount(false);
     navigate("/", { replace: true });
   }
   useEffect(() => {
@@ -240,6 +242,12 @@ export function App() {
           <div className="account">
             <span>{user.role === "TEACHER" ? "Profesor" : "Alumno"}</span>
             <button
+              disabled={inActivity}
+              title={
+                inActivity
+                  ? "Terminá la actividad o salí de ella para abrir tu cuenta."
+                  : undefined
+              }
               onClick={() => setAccount(true)}
               aria-label="Mi cuenta"
               className="avatar"
@@ -250,7 +258,11 @@ export function App() {
         </div>
       </header>
       <main className="wrap content">
-        {user.role === "TEACHER" ? <Teacher /> : <Learner />}
+        {user.role === "TEACHER" ? (
+          <Teacher />
+        ) : (
+          <Learner lockAccount={lockAccount} />
+        )}
       </main>
       {account && (
         <Account user={user} close={() => setAccount(false)} logout={logout} />

@@ -52,7 +52,7 @@ erDiagram
 | `lesson` | `id` | Sesión estable dentro del bloque. `lesson_no` identifica el lugar original. `display_order` cambia al reordenar. `current_version` vale 0 hasta la primera publicación. |
 | `lesson_draft` | `lesson_id` | Borrador docente en JSON y fecha de actualización. Admite contenido incompleto. |
 | `lesson_release` | `lesson_id, version_no` | Título, instrucciones, tiempos, cuotas de apartados, tamaños de práctica y examen, indicador de banco separado y fecha de publicación. |
-| `bank_question` | `id` | Versión, banco de práctica o examen, consigna, tema, dificultad, tipo, apartado, opciones JSON y reglas de comparación. |
+| `bank_question` | `id` | Versión, banco, consigna, tema, dificultad, tipo, apartado, opciones JSON, reglas de comparación, habilidad, objetivo, tipo de error y apartado de refuerzo. |
 | `accepted_answer` | `question_id, variant_no` | Variante de respuesta válida. La primera se muestra como referencia. |
 | `common_error` | `question_id, error_no` | Respuesta errónea específica y explicación asociada. |
 | `lesson_video` | `id` de tipo UUID en texto | Sesión, proveedor, identificador remoto, nombre, huella, bytes recibidos, estado y publicación. El archivo reside fuera de la base. |
@@ -89,6 +89,6 @@ erDiagram
 
 ## Migraciones
 
-Flyway aplica los scripts de [migración](../backend/src/main/resources/db/migration) en orden. V1 y V2 crean identidad y academia. V3 agrega autorizaciones. V4 convierte cada sesión previa en su primera versión y vincula sus preguntas e intentos. V5 registra videos y V6 incorpora informes y tiempo de estudio. V7 agrega la configuración ordenada de apartados de práctica en `lesson_release.practice_sections_json`. Los intentos anteriores quedan con `practice_step` y `practice_total` iguales a 1. Las modificaciones futuras reciben otro número.
+Flyway aplica los scripts de [migración](../backend/src/main/resources/db/migration) en orden. V1 y V2 crean identidad y academia. V3 agrega autorizaciones. V4 convierte cada sesión previa en su primera versión y vincula sus preguntas e intentos. V5 registra videos y V6 incorpora informes y tiempo de estudio. V7 agrega la configuración ordenada de apartados de práctica en `lesson_release.practice_sections_json`. Los intentos anteriores quedan con `practice_step` y `practice_total` iguales a 1. V8 añade las etiquetas docentes opcionales y el destino del refuerzo a cada pregunta sin alterar las versiones anteriores. Las modificaciones futuras reciben otro número.
 
-El perfil local usa H2 en modo Oracle en `./data/yeff` relativo al directorio de ejecución. Las pruebas usan H2 en memoria. La prueba `ContentMigrationTest` verifica la actualización desde V2 hasta V7 con respuestas ya calificadas. Falta comprobar el comportamiento en Oracle real.
+El perfil local usa H2 en modo Oracle en `./data/yeff` relativo al directorio de ejecución. Las pruebas usan H2 en memoria. La prueba `ContentMigrationTest` verifica la actualización desde V2 hasta V8 con respuestas ya calificadas. Falta comprobar el comportamiento en Oracle real.

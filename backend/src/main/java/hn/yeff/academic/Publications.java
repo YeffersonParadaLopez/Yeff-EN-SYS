@@ -90,10 +90,23 @@ class Publications {
         var topics = new HashSet<String>();
         validateBank(practices, topics, true);
         validateBank(draft.examQuestions(), topics, false);
+        validateTargets(practices, practices);
+        validateTargets(draft.examQuestions(), practices);
         if (!draft.practiceSections().isEmpty()) validateSections(draft);
         var m = draft.minutes();
         if (m.video() + m.guided() + m.intensive() + m.integration() + m.exam() == 0) {
             throw invalid("Indicá al menos un minuto de trabajo.");
+        }
+    }
+
+    private void validateTargets(List<NewQuestion> questions, List<NewQuestion> practice) {
+        for (var question : questions) {
+            String target = question.reinforcementSection().strip();
+            if (!target.isEmpty() && practice.stream().noneMatch(p ->
+                    p.section().strip().equals(target) && p.topic().strip().equals(question.topic().strip()))) {
+                throw invalid("Incluí una pregunta de práctica del tema «" + question.topic().strip()
+                        + "» en el apartado de refuerzo «" + target + "».");
+            }
         }
     }
 
@@ -152,12 +165,15 @@ class Publications {
             db.update("""
                     INSERT INTO bank_question(id, lesson_id, prompt, topic, explanation, difficulty, version_no,
                         purpose, question_type, section_title, options_json,
-                        case_sensitive, punctuation_sensitive, space_sensitive)
-                    VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        case_sensitive, punctuation_sensitive, space_sensitive,
+                        skill, objective, error_type, reinforcement_section)
+                    VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, id, lesson, question.prompt().strip(), question.topic().strip(), question.explanation().strip(),
                     question.difficulty(), version, purpose, question.type(), question.section().strip(),
                     encode(question.options()), question.caseSensitive() ? 1 : 0,
-                    question.punctuationSensitive() ? 1 : 0, question.spaceSensitive() ? 1 : 0);
+                    question.punctuationSensitive() ? 1 : 0, question.spaceSensitive() ? 1 : 0,
+                    question.skill().strip(), question.objective().strip(), question.errorType().strip(),
+                    question.reinforcementSection().strip());
             int variant = 0;
             for (String answer : question.answers()) {
                 db.update("INSERT INTO accepted_answer(question_id, variant_no, answer_text) VALUES(?, ?, ?)",
@@ -200,7 +216,8 @@ class Publications {
         var exam = new ArrayList<NewQuestion>();
         db.query("""
                 SELECT id, purpose, prompt, topic, explanation, difficulty, question_type,
-                       options_json, section_title, case_sensitive, punctuation_sensitive, space_sensitive
+                       options_json, section_title, case_sensitive, punctuation_sensitive, space_sensitive,
+                       skill, objective, error_type, reinforcement_section
                   FROM bank_question WHERE lesson_id = ? AND version_no = ? ORDER BY id
                 """, rs -> {
             long id = rs.getLong("id");
@@ -209,7 +226,9 @@ class Publications {
                     rs.getString("explanation"), rs.getInt("difficulty"), rs.getString("question_type"),
                     options(rs.getString("options_json")), rs.getString("section_title"),
                     rs.getInt("case_sensitive") == 1, rs.getInt("punctuation_sensitive") == 1,
-                    rs.getInt("space_sensitive") == 1, errors.get(id)));
+                    rs.getInt("space_sensitive") == 1, errors.get(id),
+                    rs.getString("skill"), rs.getString("objective"), rs.getString("error_type"),
+                    rs.getString("reinforcement_section")));
         }, lesson, version);
         return new NewLesson(metadata.title(), practice, metadata.questionsPerAttempt(), metadata.instructions(),
                 metadata.minutes(), exam, metadata.examQuestionsPerAttempt(), metadata.practiceSections());

@@ -283,4 +283,46 @@ class ContentFlowTest {
         assertThat(read(teacher, EDIT + id + "/draft").path("examQuestions").size()).isEqualTo(200);
         assertThat(start(id).path("questions").size()).isEqualTo(50);
     }
+
+    @Test
+    void internalTagsAreVersionedAndOnlyTheMappedTopicAndSectionBecomeReinforcement() throws Exception {
+        var content = new HashMap<>(draft("Prueba de etiquetas"));
+        var practice = List.of(
+                Map.of("prompt", "Saludo inicial", "topic", "Saludos", "section", "Guiada",
+                        "answers", List.of("Hello"), "explanation", "Hello es un saludo."),
+                Map.of("prompt", "Saludo informal", "topic", "Saludos", "section", "Integración",
+                        "answers", List.of("Hi"), "explanation", "Hi es informal."),
+                Map.of("prompt", "Despedida", "topic", "Despedidas", "section", "Intensiva",
+                        "answers", List.of("Bye"), "explanation", "Bye es una despedida."));
+        var question = new HashMap<String, Object>();
+        question.put("prompt", "Saludá a un compañero.");
+        question.put("topic", "Saludos");
+        question.put("answers", List.of("Hi"));
+        question.put("explanation", "Hi es un saludo.");
+        question.put("skill", "Producción escrita");
+        question.put("objective", "Distinguir registros");
+        question.put("errorType", "Registro incorrecto");
+        question.put("reinforcementSection", "Intensiva");
+        content.put("questions", practice);
+        content.put("examQuestions", List.of(question));
+        content.put("questionsPerAttempt", 1);
+        write(teacher, group + "/lessons", content, 400);
+        question.put("reinforcementSection", "Integración");
+        write(teacher, group + "/lessons", content, 204);
+        long id = read(current, LESSONS).at("/0/id").asLong();
+        var source = read(teacher, EDIT + id + "/versions/1").at("/examQuestions/0");
+        for (String key : List.of("skill", "objective", "errorType", "reinforcementSection")) {
+            assertThat(source.path(key).asText()).isEqualTo(question.get(key));
+        }
+        var first = start(id);
+        write(current, ATTEMPTS + first.get("attemptId") + "/answer",
+                Map.of("questionId", first.at("/questions/0/id"), "answer", "Hi"), 200);
+        var exam = start(id);
+        assertThat(exam.toString()).doesNotContain("skill", "objective", "errorType", "reinforcementSection");
+        submit(exam, "Bye", 200);
+        var reinforcement = start(id);
+        assertThat(reinforcement.get("mode").asText()).isEqualTo("REINFORCEMENT");
+        assertThat(reinforcement.at("/questions/0/section").asText()).isEqualTo("Integración");
+        assertThat(reinforcement.at("/questions/0/prompt").asText()).isEqualTo("Saludo informal");
+    }
 }

@@ -27,7 +27,9 @@ final class AcademicApi {
                        @Size(max = 40) List<@NotBlank @Size(max = 250) String> options,
                        @Size(max = 100) String section,
                        Boolean caseSensitive, Boolean punctuationSensitive, Boolean spaceSensitive,
-                       @Size(max = 12) List<@NotNull @Valid CommonError> commonErrors) {
+                       @Size(max = 12) List<@NotNull @Valid CommonError> commonErrors,
+                       @Size(max = 100) String skill, @Size(max = 100) String objective,
+                       @Size(max = 100) String errorType, @Size(max = 100) String reinforcementSection) {
         NewQuestion {
             if (difficulty == null) difficulty = 1;
             if (type == null) type = "TEXT";
@@ -37,15 +39,21 @@ final class AcademicApi {
             if (punctuationSensitive == null) punctuationSensitive = true;
             if (spaceSensitive == null) spaceSensitive = false;
             if (commonErrors == null) commonErrors = List.of();
+            if (skill == null) skill = "";
+            if (objective == null) objective = "";
+            if (errorType == null) errorType = "";
+            if (reinforcementSection == null) reinforcementSection = "";
         }
 
         NewQuestion(String prompt, String topic, List<String> answers, String explanation, Integer difficulty) {
-            this(prompt, topic, answers, explanation, difficulty, null, null, null, null, null, null, null);
+            this(prompt, topic, answers, explanation, difficulty, null, null, null, null, null, null, null,
+                    null, null, null, null);
         }
 
         NewQuestion withAnswers(List<String> variants) {
             return new NewQuestion(prompt, topic, variants, explanation, difficulty, type, options,
-                    section, caseSensitive, punctuationSensitive, spaceSensitive, commonErrors);
+                    section, caseSensitive, punctuationSensitive, spaceSensitive, commonErrors,
+                    skill, objective, errorType, reinforcementSection);
         }
     }
 

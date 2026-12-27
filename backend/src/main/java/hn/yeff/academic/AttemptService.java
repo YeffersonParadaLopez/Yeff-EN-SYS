@@ -62,22 +62,21 @@ class AttemptService {
         var bank = db.query("""
                 SELECT q.id, q.topic, q.difficulty,
                        COALESCE((SELECT MAX(a.id) FROM attempt_item i JOIN learning_attempt a ON a.id = i.attempt_id
-                                  WHERE i.question_id = q.id AND a.student_id = ? AND a.lesson_id = q.lesson_id), 0)
+                                  WHERE i.question_id = q.id AND a.student_id = ? AND a.lesson_id = q.lesson_id), 0), q.section_title
                   FROM bank_question q WHERE q.lesson_id = ? AND q.version_no = ? AND q.purpose = ?
                     AND (? = 0 OR q.section_title = ?)
                 """, (rs, row) -> new ExerciseSelector.Candidate(rs.getLong(1), rs.getString(2),
-                        rs.getInt(3), rs.getLong(4)), student, lesson, version, purpose, step.name().isEmpty() ? 0 : 1, step.name());
-        Map<String, Integer> quotas = new HashMap<>();
+                        rs.getInt(3), rs.getLong(4), Objects.toString(rs.getString(5), "")),
+                student, lesson, version, purpose, step.name().isEmpty() ? 0 : 1, step.name());
+        List<ExerciseSelector.Target> targets = List.of();
         if (stage == REINFORCEMENT) {
-            db.query("""
-                    SELECT q.topic, COUNT(*) FROM attempt_item i JOIN bank_question q ON q.id = i.question_id
-                     WHERE i.attempt_id = ? AND i.is_correct = 0 GROUP BY q.topic
-                    """, rs -> { quotas.put(rs.getString(1), rs.getInt(2)); }, last.orElseThrow().id());
-        }
-        // Un banco de examen más extenso puede originar más errores que preguntas de práctica.
-        if (stage == REINFORCEMENT) {
-            quotas.replaceAll((topic, errors) -> Math.min(errors, (int) bank.stream()
-                    .filter(candidate -> candidate.topic().equals(topic)).count()));
+            targets = db.query("""
+                    SELECT q.topic, q.reinforcement_section, COUNT(*)
+                      FROM attempt_item i JOIN bank_question q ON q.id = i.question_id
+                     WHERE i.attempt_id = ? AND i.is_correct = 0
+                     GROUP BY q.topic, q.reinforcement_section
+                    """, (rs, row) -> new ExerciseSelector.Target(rs.getString(1),
+                    Objects.toString(rs.getString(2), ""), rs.getInt(3)), last.orElseThrow().id());
         }
         Set<Long> previousExam = Set.of();
         if (stage == EXAM && last.orElseThrow().activity() == REINFORCEMENT) {
@@ -87,7 +86,8 @@ class AttemptService {
                          WHERE student_id = ? AND lesson_id = ? AND activity = 'EXAM')
                     """, Long.class, student, lesson));
         }
-        var chosen = ExerciseSelector.choose(bank, step.count(), quotas, previousExam);
+        var chosen = stage == REINFORCEMENT ? ExerciseSelector.reinforce(bank, targets)
+                : ExerciseSelector.choose(bank, step.count(), previousExam);
         long id = db.queryForObject("SELECT academic_id.NEXTVAL FROM dual", Long.class);
         db.update("""
                 INSERT INTO learning_attempt(id, student_id, lesson_id, activity, lesson_version, practice_step, practice_total)

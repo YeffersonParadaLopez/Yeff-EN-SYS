@@ -104,7 +104,17 @@ test("El video local se reanuda, requiere inscripción y genera reportes indepen
       questionId: q.id,
       answer: i === 0 ? "equivocada" : solved(q.prompt),
     }));
+    const corrections = "/api/" + examPath + "/feedback";
+    expect((await student.get(corrections)).status()).toBe(404);
     await send(student, examPath + "/submit", { answers });
+    const results = await (await student.get(corrections)).json();
+    expect(results).toHaveLength(5);
+    expect(results[0]).toMatchObject({
+      correct: false,
+      expected: solved(exam.questions[0].prompt),
+      response: "equivocada",
+    });
+    expect(results[1].expected).toBe("");
     await send(
       student,
       examPath + "/questions/" + answers[0].questionId + "/review",
@@ -145,6 +155,7 @@ test("El video local se reanuda, requiere inscripción y genera reportes indepen
     await send(teacher, path + "/blocks", { title: "Nuevo bloque" });
     await send(teacher, path + "/blocks/2/activate");
     expect((await student.get(video.url)).status()).toBe(404);
+    expect((await student.get(corrections)).status()).toBe(404);
   } finally {
     await student.dispose();
     await stranger.dispose();

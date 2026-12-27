@@ -95,6 +95,10 @@ Cada borrador o sesión archivada sigue ocupando una de las 30 posiciones. La ve
       "prompt": "Escribí un saludo en inglés.",
       "topic": "Saludos",
       "type": "OPEN",
+      "skill": "Producción escrita",
+      "objective": "Usar un saludo informal",
+      "errorType": "Registro incorrecto",
+      "reinforcementSection": "Práctica guiada",
       "answers": ["Hello", "Hi"],
       "explanation": "Podés usar Hello o Hi para saludar.",
       "punctuationSensitive": false
@@ -107,6 +111,7 @@ Cada borrador o sesión archivada sigue ocupando una de las 30 posiciones. La ve
 - **Bancos.** Para publicar, cada banco utilizado requiere de 1 a 200 consignas distintas. La cantidad por intento no puede superar su tamaño ni 50 preguntas. Si se omite la cantidad de práctica se usa el tamaño de su banco con ese tope. Un examen con banco separado aplica la misma regla. Un examen compartido usa por defecto la cantidad de práctica. Si omitís `examQuestions`, el examen comparte el banco de práctica. Los temas del examen separado deben existir con el mismo nombre en la práctica.
 - **Apartados.** En `practiceSections` podés fijar el orden y la cuota de cada apartado. Los nombres deben ser únicos y coincidir con los valores de `section` de todas las preguntas de práctica. Cada cuota es positiva y debe tener suficientes preguntas. La suma debe coincidir con `questionsPerAttempt`. Al omitir la lista se conserva una práctica única.
 - **Preguntas.** Cada una tiene tema de hasta 80 caracteres, consigna y explicación de hasta 500, y de 1 a 12 respuestas válidas de hasta 250 caracteres. La primera es la referencia. El apartado admite 100 caracteres, la dificultad va del 1 al 3 y se admiten hasta 12 errores frecuentes.
+- **Etiquetas docentes.** `skill`, `objective`, `errorType` y `reinforcementSection` son opcionales. Cada campo admite hasta 100 caracteres, se conserva en su versión y queda fuera de las consignas entregadas al alumno. Si indicás un apartado de refuerzo, debe contener al menos una pregunta de práctica con el mismo tema.
 - **Corrección.** Por defecto se ignoran diferencias de mayúsculas y espacios y se conserva la puntuación. Configurá `caseSensitive`, `spaceSensitive` y `punctuationSensitive` por pregunta. Los tipos `CHOICE` y `TRUE_FALSE` requieren opciones con al menos una respuesta válida. En `OPEN`, una respuesta de examen desconocida queda pendiente. Los ejercicios de texto y de orden se comparan con variantes predefinidas.
 
 ## Alumno
@@ -131,7 +136,7 @@ Al listar las sesiones y al iniciar una actividad también se devuelven `section
 1. Si hay un video publicado, el servidor exige la marca de visualización antes de iniciar. El alumno mantiene la versión del último intento válido. Un intento abierto conserva su identificador y selección.
 2. `PRACTICE` y `REINFORCEMENT` se completan al responder todas las preguntas. Se ofrece retroalimentación inmediata. Al completar un apartado, `finished` vale verdadero para ese intento. La sesión sigue en `PRACTICE` hasta terminar el último apartado. La selección evita duplicados internos y prioriza preguntas nuevas. Un banco pequeño puede repetir preguntas entre actividades.
 3. `EXAM` exige todas las respuestas en una entrega. Si aparece `pending: true`, el estado es `REVIEW_PENDING` y la calificación todavía es provisional. El docente debe resolver todas las respuestas abiertas pendientes.
-4. Desde el 80 % exacto se pasa a `PASSED`. Una nota inferior exige refuerzo de los temas fallados. Se asigna un ejercicio de práctica por error hasta agotar las preguntas disponibles del tema. En la siguiente evaluación se evitan las preguntas del examen previo cuando es posible.
+4. Desde el 80 % exacto se pasa a `PASSED`. Una nota inferior exige refuerzo de los temas fallados. El servidor selecciona primero ejercicios del apartado y tema indicados para cada error. Cuando el docente omite el apartado de refuerzo, se usa el tema. Se asigna un ejercicio de práctica por error hasta agotar las preguntas disponibles sin duplicados. En la siguiente evaluación se evitan las preguntas del examen previo cuando es posible.
 5. Reenviar las mismas respuestas conserva el resultado. Cambiarlas tras la entrega produce 409. Una salida registrada obliga a empezar de nuevo el apartado o examen activo y conserva los apartados terminados. Las preguntas anuladas cuentan como vistas para variar la nueva selección. Si el navegador no informa la salida, el servidor puede conservar el intento abierto.
 
 ## Profesor · Correcciones e incidentes

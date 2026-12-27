@@ -59,6 +59,10 @@ export type Group = {
   }[];
 };
 export type Question = {
+  skill?: string;
+  objective?: string;
+  errorType?: string;
+  reinforcementSection?: string;
   type?: string;
   options?: string[];
   section?: string;
