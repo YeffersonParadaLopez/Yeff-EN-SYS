@@ -2,6 +2,9 @@
 
 ## Rama de desarrollo · 2026-12-27
 
+- Guía de Linux Mint y diagnóstico de herramientas y paquetes disponibles.
+- Paquete descargable desde GitHub Actions tras comprobar la aplicación y su funcionamiento por HTTPS.
+- Despliegue con Docker Compose, Nginx, Oracle y valores privados fuera de Git. Comprobación de disponibilidad en `/api/health/ready`.
 - Un solo lanzador desde un clon de Git para compilar y arrancar con Java local o Docker Compose.
 - Banco del primer bloque cifrado. El profesor lo abre con un archivo de clave separado y puede duplicar el contenido entre grupos.
 

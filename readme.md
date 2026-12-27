@@ -1,10 +1,10 @@
 # Yeff-EN-SYS
 
-**0.2.0 · Plataforma de práctica de inglés para uso local**
+**0.2.0 · Plataforma de práctica de inglés · Instalación local y despliegue con Docker**
 
 Academia con paneles de profesor y alumno. Permite gestionar grupos, bloques y bancos por apartado, publicar lecciones con video, calificar evaluaciones al 80 %, asignar refuerzos y organizar la semana de repaso. Funciona sin IA ni servicios externos en modo local.
 
-[Manual de uso](docs/manual.md) · [Accesos](docs/acceso.md) · [Respaldo cifrado](docs/respaldo.md) · [Operación](docs/despliegue.md) · [Cambios](CHANGELOG.md)
+[Instalación en Linux Mint](docs/instalacion.md) · [Manual de uso](docs/manual.md) · [Accesos](docs/acceso.md) · [Respaldo cifrado](docs/respaldo.md) · [Despliegue HTTPS](docs/despliegue.md) · [Cambios](CHANGELOG.md)
 
 Usá cuentas ficticias. Esta versión todavía necesita validación antes de un piloto con alumnos.
 
@@ -13,23 +13,30 @@ Usá cuentas ficticias. Esta versión todavía necesita validación antes de un 
 Desde la raíz de tu copia del repositorio, con el servidor detenido, ejecutá estos comandos.
 
 ```bash
+git fetch origin
 git switch develop
 git pull --ff-only origin develop
-bash iniciar.sh
+bash scripts/requisitos.sh
 ```
 
-Si todavía no existe la rama local, ejecutá antes `git fetch origin`. Guardá tus cambios locales antes de cambiar de rama. El modo `--ff-only` se detiene si hay historial divergente. No borres cambios para resolverlo.
+El diagnóstico muestra lo que tenés instalado y cuáles paquetes ofrece tu versión de Linux. Guardá tus cambios locales antes de cambiar de rama. El modo `--ff-only` se detiene si hay historial divergente. No borres cambios para resolverlo.
 
 Para la primera compilación usá una de estas opciones.
 
 - **Java local** con JDK 21, Maven 3.9 o superior, Node 24 y npm. El lanzador compila, prueba y arranca el servidor. Si el ejecutable está actualizado, basta Java 21.
-- **Docker** con Docker Compose v2. Si la cadena de compilación local no está disponible, el lanzador puede construir la aplicación en un contenedor. También podés elegirlo con `bash iniciar.sh --docker`.
+- **Docker** con Buildx y Docker Compose v2 o posterior. Si la cadena de compilación local no está disponible, el lanzador puede construir la aplicación en un contenedor. También podés elegirlo con `bash iniciar.sh --docker`.
 
 Cada modo usa su propio almacenamiento. Mantené el modo que elegiste para seguir viendo los datos. Usá `bash iniciar.sh --local` para elegir Java sin recurrir a Docker. La primera compilación descarga dependencias. Si ya tenés información en la instalación anterior, conservá una [copia cifrada](docs/respaldo.md) antes de actualizar.
 
 El primer arranque pide que elijás una contraseña local de 12 a 128 caracteres para **profesor**. No aparece en pantalla al escribirla. Cuando veás `Started YeffApplication`, abrí [la academia local](http://127.0.0.1:8080). Dejá la terminal abierta. Para detenerla usá Ctrl+C.
 
 El archivo `frontend/index.html` se sirve a través del proyecto compilado. Los dos archivos iniciales vacíos de HTML y CSS de la raíz se conservaron y no se usan para arrancar la aplicación.
+
+## Paquete listo para el servidor
+
+[GitHub Actions](https://github.com/YeffersonParadaLopez/Yeff-EN-SYS/actions/workflows/verificar.yml?query=branch%3Adevelop) compila el proyecto, prueba el paquete por HTTPS y lo adjunta a cada ejecución exitosa. Para probarlo sin compilar, descargá el archivo de la revisión que elegiste, descomprimilo y ejecutá `bash iniciar.sh` con Java 21.
+
+Para ensayar el despliegue en Linux, usá `bash deploy.sh ensayo` con Docker. El ensayo usa puertos locales y datos temporales. Para publicar, prepará el servidor, el dominio, el certificado y el esquema Oracle según la [guía de despliegue](docs/despliegue.md). Después de configurar y verificar, el comando es `bash deploy.sh desplegar`. GitHub no publica la academia automáticamente.
 
 ## Abrir las 30 sesiones por primera vez
 

@@ -1,0 +1,57 @@
+# Ejecutar mediante bash deploy.sh. El único punto de entrada es el proxy.
+services:
+  academia:
+    image: ${YEFF_IMAGE:?Falta la imagen verificada}
+    pull_policy: never
+    user: "${YEFF_UID:?}:${YEFF_GID:?}"
+    restart: unless-stopped
+    stop_grace_period: 45s
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=96m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      SPRING_PROFILES_ACTIVE: oracle
+      SPRING_CONFIG_IMPORT: "configtree:/run/yeff/"
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
+      YEFF_API_DOCS: "false"
+      JAVA_TOOL_OPTIONS: "-Xms96m -Xmx512m"
+    volumes:
+      - "${YEFF_ROOT:?}/secretos:/run/yeff:ro"
+      - "${YEFF_ROOT:?}/data:/app/data"
+    healthcheck:
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /api/health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          read -r proto code rest <&3
+          [[ "$$code" == 200 ]]
+      interval: 10s
+      timeout: 6s
+      start_period: 60s
+      retries: 6
+    logging: &logs
+      driver: local
+      options: { max-size: "10m", max-file: "3" }
+  proxy:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    depends_on:
+      academia:
+        condition: service_healthy
+        restart: true
+    ports:
+      - "${YEFF_HTTP_BIND:?}:80"
+      - "${YEFF_HTTPS_BIND:?}:443"
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - "${YEFF_ROOT:?}/proxy.conf:/etc/nginx/conf.d/default.conf:ro"
+      - "${YEFF_ROOT:?}/tls:/etc/yeff/tls:ro"
+      - "${YEFF_ROOT:?}/acme:/var/www/acme:ro"
+    logging: *logs
