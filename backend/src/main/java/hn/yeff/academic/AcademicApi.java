@@ -14,36 +14,103 @@ final class AcademicApi {
                       @NotBlank @Size(max = 80) String displayName,
                       @NotBlank @Size(min = 12, max = 128) String password) {}
 
-    record NewQuestion(@NotBlank @Size(max = 500) String prompt,
-                       @NotBlank @Size(max = 80) String topic,
-                       @NotEmpty @Size(max = 12) List<@NotBlank @Size(max = 250) String> answers,
-                       @NotBlank @Size(max = 500) String explanation,
-                       @Min(1) @Max(3) Integer difficulty) {}
+    record CommonError(@NotBlank @Size(max = 250) String answer,
+                       @NotBlank @Size(max = 500) String explanation) {}
+
+    // El editor puede guardar datos incompletos. Al publicar se comprueba el conjunto completo.
+    record NewQuestion(@NotNull @Size(max = 500) String prompt,
+                       @NotNull @Size(max = 80) String topic,
+                       @NotNull @Size(max = 12) List<@NotNull @Size(max = 250) String> answers,
+                       @NotNull @Size(max = 500) String explanation,
+                       @Min(1) @Max(3) Integer difficulty,
+                       @Pattern(regexp = "[A-Z_]{1,40}") String type,
+                       @Size(max = 40) List<@NotBlank @Size(max = 250) String> options,
+                       @Size(max = 100) String section,
+                       Boolean caseSensitive, Boolean punctuationSensitive, Boolean spaceSensitive,
+                       @Size(max = 12) List<@NotNull @Valid CommonError> commonErrors) {
+        NewQuestion {
+            if (difficulty == null) difficulty = 1;
+            if (type == null) type = "TEXT";
+            if (options == null) options = List.of();
+            if (section == null) section = "";
+            if (caseSensitive == null) caseSensitive = false;
+            if (punctuationSensitive == null) punctuationSensitive = true;
+            if (spaceSensitive == null) spaceSensitive = false;
+            if (commonErrors == null) commonErrors = List.of();
+        }
+
+        NewQuestion(String prompt, String topic, List<String> answers, String explanation, Integer difficulty) {
+            this(prompt, topic, answers, explanation, difficulty, null, null, null, null, null, null, null);
+        }
+
+        NewQuestion withAnswers(List<String> variants) {
+            return new NewQuestion(prompt, topic, variants, explanation, difficulty, type, options,
+                    section, caseSensitive, punctuationSensitive, spaceSensitive, commonErrors);
+        }
+    }
+
+    record Minutes(@Min(0) @Max(180) int video, @Min(0) @Max(180) int guided,
+                   @Min(0) @Max(180) int intensive, @Min(0) @Max(180) int integration,
+                   @Min(0) @Max(180) int exam) {}
 
     record NewLesson(@NotBlank @Size(max = 100) String title,
-                     @NotEmpty @Size(max = 50) List<@NotNull @Valid NewQuestion> questions,
-                     @Min(1) @Max(50) Integer questionsPerAttempt) {}
+                     @NotNull @Size(max = 50) List<@NotNull @Valid NewQuestion> questions,
+                     @Min(1) @Max(50) Integer questionsPerAttempt,
+                     @Size(max = 1000) String instructions, @Valid Minutes minutes,
+                     @Size(max = 50) List<@NotNull @Valid NewQuestion> examQuestions,
+                     @Min(1) @Max(50) Integer examQuestionsPerAttempt) {
+        NewLesson {
+            if (instructions == null) instructions = "";
+            if (minutes == null) minutes = new Minutes(10, 20, 35, 10, 15);
+            if (examQuestions == null) examQuestions = List.of();
+            if (questionsPerAttempt == null && questions != null) questionsPerAttempt = Math.max(1, questions.size());
+            if (examQuestionsPerAttempt == null) {
+                examQuestionsPerAttempt = examQuestions.isEmpty() ? questionsPerAttempt : examQuestions.size();
+            }
+        }
 
+        NewLesson(String title, List<NewQuestion> questions, Integer questionsPerAttempt) {
+            this(title, questions, questionsPerAttempt, null, null, null, null);
+        }
+    }
+
+    record Title(@NotBlank @Size(max = 100) String title) {}
+    record Move(@Min(1) @Max(30) int position) {}
+    record Destination(@Positive long groupId, @Positive int blockNo) {}
+    record ImportBatch(@NotEmpty @Size(max = 30) List<@NotNull @Valid NewLesson> lessons, boolean publish) {}
+    record Policy(@NotNull Boolean enforceExit) {}
+    record Decision(@NotNull Boolean accept, boolean addVariant) {}
+    record Exit(@NotBlank @Size(max = 100) String reason) {}
     record Answer(@Positive long questionId, @NotBlank @Size(max = 250) String answer) {}
     record Submission(@NotEmpty @Size(max = 50) List<@NotNull @Valid Answer> answers) {}
 
-    record Group(long id, String name, List<RosterItem> students,
-                 List<Lesson> lessons, List<Review> reviews) {}
+    record Block(int number, String title, boolean archived) {}
+    record StudentBlock(long groupId, String groupName, int number, String title, boolean active) {}
+    record Group(long id, String name, List<RosterItem> students, List<Lesson> lessons, List<Review> reviews,
+                 int activeBlock, boolean enforceExit, List<Block> blocks) {}
+    record CatalogEntry(long id, String title, int position, int version, boolean hasDraft, boolean archived) {}
+    record Version(int version, String title) {}
+    record Created(long id) {}
 
     record RosterItem(long id, String username, String displayName,
                       int passed, int progress, List<Result> results) {}
 
     record Lesson(long id, String title, int position, int questionCount, int bankSize) {}
     record Review(long id, String displayName, String topic, long lessonId) {}
-    record Result(long lessonId, long attemptId, int correct, int total, boolean passed) {}
+    record Result(long lessonId, long attemptId, int correct, int total, boolean passed, int version) {}
 
-    enum Stage { PRACTICE, EXAM, REINFORCEMENT, PASSED }
+    enum Stage { PRACTICE, EXAM, REINFORCEMENT, REVIEW_PENDING, PASSED }
     record StudentLesson(long id, String groupName, String title, int position, int questionCount,
-                         int bankSize, Stage status, List<Result> results) {}
-    record Question(long id, String prompt) {}
-    record Activity(long attemptId, Stage mode, List<Question> questions) {}
+                         int bankSize, Stage status, List<Result> results, long groupId, int blockNo,
+                         String instructions, Minutes minutes, boolean enforceExit, int version) {}
+    record Question(long id, String prompt, String type, List<String> options, String section) {}
+    record Activity(long attemptId, Stage mode, List<Question> questions, boolean enforceExit) {}
     record Correction(boolean correct, String expected, String explanation, boolean finished) {}
-    record Feedback(long questionId, boolean correct, String expected, String explanation) {}
+    record Feedback(long questionId, boolean correct, String expected, String explanation, boolean pending) {}
     record Grade(long lessonId, long attemptId, int correct, int total, boolean passed,
-                 List<Feedback> feedback) {}
+                 List<Feedback> feedback, boolean pending) {}
+    record Pending(long attemptId, long questionId, String displayName, String title,
+                   String prompt, String answer, String expected) {}
+    record Incident(long attemptId, String displayName, String title, String reason,
+                    String occurredAt, boolean reviewed) {}
 }
