@@ -139,6 +139,9 @@ teacher(path + "/students", {**account, "displayName": "Estudiante de prueba"})
 roster, = teacher(path + "/access")
 assert roster["username"] == account["username"] and roster["enabled"]
 draft = teacher("teacher/template")
+for question in draft["questions"]:
+    question.update(section="Práctica", skill="Escritura", objective="Responder", errorType="Forma", reinforcementSection="Práctica")
+draft["practiceSections"] = [{"name": "Práctica", "count": draft["questionsPerAttempt"]}]
 teacher(path + "/lessons", draft)
 solutions = {q["prompt"]: q["answers"][0] for q in draft["questions"]}
 assert student("auth/login", account)["role"] == "STUDENT"
@@ -162,6 +165,13 @@ submit = f'student/attempts/{exam["attemptId"]}/submit'
 grade = student(submit, {"answers": answers})
 assert grade["passed"] and (grade["correct"], grade["total"]) == (4, 5)
 assert student(submit, {"answers": answers}) == grade
+feedback = student(f'student/attempts/{exam["attemptId"]}/feedback')
+assert len(feedback) == 5 and not feedback[0]["correct"] and feedback[0]["expected"]
+report_path = path + "/blocks/1/report"
+teacher(report_path + "/plan", {"text": "Prueba en Oracle", "errorWeight": 40, "requestWeight": 60})
+report = teacher(report_path)
+assert report["plan"]["text"] == "Prueba en Oracle" and report["exams"][0]["correct"] == 4
+assert sum(t["errors"] for t in report["topics"]) == 1
 record, = teacher("teacher/groups")[0]["students"]
 assert record["passed"] == 1 and len(record["results"]) == 1
 assert record["results"][0]["attemptId"] == grade["attemptId"]
