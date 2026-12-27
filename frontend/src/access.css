@@ -1,0 +1,63 @@
+.device-panel {
+  gap: 1.3rem;
+}
+.device-header,
+.device-buttons,
+.device-line {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.device-section {
+  border-top: 1px solid var(--line);
+  padding-top: 1.25rem;
+  display: grid;
+  gap: 0.9rem;
+}
+.device-header svg {
+  color: var(--blue);
+}
+.device-line {
+  justify-content: space-between;
+  padding: 1rem;
+  background: #f6f7fb;
+  border-radius: 12px;
+}
+.device-line > div,
+.device-event {
+  min-width: 0;
+}
+.device-line b {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+.pending-device {
+  background: #fff6e2;
+}
+.device-event {
+  border-top: 1px solid var(--line);
+  padding: 0.8rem 0;
+}
+.device-panel .heading {
+  flex-wrap: wrap;
+}
+@media (max-width: 590px) {
+  .device-section > .device-buttons {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .device-section > .device-buttons button {
+    justify-content: flex-start;
+  }
+  .device-panel .heading {
+    align-items: flex-start;
+  }
+  .device-panel > label select {
+    text-overflow: ellipsis;
+  }
+  .device-panel .device-line {
+    padding: 0.8rem;
+  }
+}

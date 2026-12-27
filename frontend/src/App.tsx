@@ -15,6 +15,8 @@ export function Login({
   info: string;
 }) {
   const action = useTask();
+  const [request, setRequest] = useState(false);
+  const [confirmation, setConfirmation] = useState("");
   return (
     <main className="entry">
       <section className="login">
@@ -34,10 +36,33 @@ export function Login({
           className="access stack"
           onSubmit={(e) => {
             e.preventDefault();
-            const fields = Object.fromEntries(new FormData(e.currentTarget));
-            void action.run(async () =>
-              onLogin(await post<User>("auth/login", fields)),
-            );
+            const form = e.currentTarget;
+            const fields = Object.fromEntries(new FormData(form));
+            void action.run(async () => {
+              try {
+                const data = await post<User | { confirmation: string }>(
+                  "auth/login",
+                  fields,
+                );
+                if ("confirmation" in data) {
+                  setConfirmation(data.confirmation);
+                  setRequest(false);
+                  const password = form.elements.namedItem(
+                    "password",
+                  ) as HTMLInputElement;
+                  password.value = "";
+                  return;
+                }
+                onLogin(data);
+              } catch (e) {
+                if (e instanceof ApiError && e.status === 428) {
+                  setConfirmation("");
+                  setRequest(true);
+                  return;
+                }
+                throw e;
+              }
+            });
           }}
         >
           <div className="welcome">
@@ -54,15 +79,48 @@ export function Login({
                 name="username"
                 autoComplete="username"
                 placeholder="Tu usuario"
+                onChange={() => {
+                  setRequest(false);
+                  setConfirmation("");
+                }}
                 maxLength={40}
                 required
               />
             </div>
           </div>
           <Password />
+          {request && (
+            <label>
+              Nombre del dispositivo
+              <input
+                autoFocus
+                required
+                name="deviceName"
+                maxLength={48}
+                placeholder="Ej. Mi teléfono"
+              />
+              <small>
+                Este navegador necesita autorización. Usá un nombre breve sin
+                datos personales.
+              </small>
+            </label>
+          )}
+          {confirmation && (
+            <div className="notice good" role="status">
+              <p>
+                Solicitud pendiente. Mostrale el código{" "}
+                <strong>{confirmation}</strong> a tu profesor en las próximas 24
+                horas. Cuando la apruebe, ingresá otra vez desde este navegador.
+              </p>
+            </div>
+          )}
           <ErrorText error={action.error} />
           <button disabled={action.busy}>
-            {action.busy ? "Ingresando…" : "Entrar"}
+            {action.busy
+              ? "Procesando…"
+              : request
+                ? "Solicitar autorización"
+                : "Entrar"}
             <ArrowRight size={20} />
           </button>
           <p className="help">

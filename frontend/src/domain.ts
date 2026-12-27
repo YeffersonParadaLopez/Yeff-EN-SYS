@@ -5,6 +5,7 @@ export type User = {
 };
 export type Result = {
   lessonId: number;
+  version?: number;
   attemptId: number;
   correct: number;
   total: number;
@@ -25,7 +26,27 @@ export type Lesson = {
   questionCount: number;
   bankSize: number;
 };
+export type Block = { number: number; title: string; archived: boolean };
+export type Catalog = {
+  id: number;
+  title: string;
+  position: number;
+  version: number;
+  hasDraft: boolean;
+  archived: boolean;
+};
+export type Minutes = {
+  video: number;
+  guided: number;
+  intensive: number;
+  integration: number;
+  exam: number;
+};
 export type Group = {
+  blocks?: Block[];
+  activeBlock?: number;
+  enforceExit?: boolean;
+
   id: number;
   name: string;
   students: Student[];
@@ -38,6 +59,14 @@ export type Group = {
   }[];
 };
 export type Question = {
+  type?: string;
+  options?: string[];
+  section?: string;
+  caseSensitive?: boolean;
+  punctuationSensitive?: boolean;
+  spaceSensitive?: boolean;
+  commonErrors?: { answer: string; explanation: string }[];
+
   prompt: string;
   topic: string;
   explanation: string;
@@ -45,6 +74,11 @@ export type Question = {
   difficulty: number;
 };
 export type Draft = {
+  instructions?: string;
+  minutes?: Minutes;
+  examQuestions?: Question[];
+  examQuestionsPerAttempt?: number;
+
   title: string;
   questionsPerAttempt: number;
   questions: Question[];
@@ -53,20 +87,36 @@ export type Mode = "PRACTICE" | "EXAM" | "REINFORCEMENT";
 export type StudentLesson = Lesson & {
   groupName: string;
   results: Result[];
-  status: Mode | "PASSED";
+  status: Mode | "PASSED" | "REVIEW_PENDING";
+  groupId: number;
+  blockNo: number;
+  instructions: string;
+  minutes: Minutes;
+  enforceExit: boolean;
+  version: number;
 };
 export type Attempt = {
   attemptId: number;
   mode: Mode;
-  questions: { id: number; prompt: string }[];
+  questions: Prompt[];
+  enforceExit: boolean;
+};
+export type Prompt = {
+  id: number;
+  prompt: string;
+  options?: string[];
+  type?: string;
+  section?: string;
 };
 export type Feedback = {
+  pending?: boolean;
   correct: boolean;
   expected: string;
   explanation: string;
 };
 export type Correction = Feedback & { finished: boolean };
 export type Grade = Result & {
+  pending?: boolean;
   feedback: (Feedback & { questionId: number })[];
 };
 export const percent = (r: Result) =>

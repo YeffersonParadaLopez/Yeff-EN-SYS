@@ -1,3 +1,6 @@
+import { Player, type Clip } from "./Video";
+import { PromptField } from "./PromptField";
+import { useGuard, resumeExit, type Csrf } from "./ActivityGuard";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -6,8 +9,8 @@ import {
   LockKeyhole,
   MessageCircleQuestion,
 } from "lucide-react";
-import { post, useList, useTask } from "./api";
-import { Empty, ErrorText, Reload, Score } from "./ui";
+import { get, post, useList, useTask } from "./api";
+import { Empty, ErrorText, Modal, Reload, Score } from "./ui";
 import {
   percent,
   type Attempt,
@@ -18,6 +21,7 @@ import {
 } from "./domain";
 
 const labels = {
+  REVIEW_PENDING: "Pendiente de revisión",
   PRACTICE: "Práctica",
   EXAM: "Evaluación",
   REINFORCEMENT: "Refuerzo obligatorio",
@@ -29,13 +33,46 @@ const starts = {
   REINFORCEMENT: "Iniciar refuerzo",
 };
 const back = "Volver a mis sesiones";
-type Current = { lesson: StudentLesson; attempt: Attempt };
+type Current = { lesson: StudentLesson; attempt: Attempt; csrf: Csrf };
 
 export function Learner() {
   const { items, error, loading, refresh } =
     useList<StudentLesson>("student/lessons");
   const [current, setCurrent] = useState<Current>();
   const task = useTask();
+  const blocks = useList<{
+    groupId: number;
+    groupName: string;
+    number: number;
+    title: string;
+    active: boolean;
+  }>("student/blocks");
+  const [watch, openVideo] = useState<{
+    lesson: StudentLesson;
+    clip: Clip;
+    replay: boolean;
+  }>();
+  async function begin(l: StudentLesson) {
+    if (
+      l.enforceExit &&
+      !confirm(
+        "Si salís, minimizás o cambiás de pestaña se reinicia solo esta actividad. Una desconexión por sí sola no anula el intento. ¿Comenzar?",
+      )
+    )
+      return;
+    await resumeExit();
+    const csrf = await get<Csrf>("auth/csrf");
+    const attempt = await post<Attempt>("student/lessons/" + l.id + "/start");
+    setCurrent({ lesson: l, attempt, csrf });
+    window.scrollTo(0, 0);
+  }
+  async function start(l: StudentLesson, replay = false) {
+    const clips = await get<Clip[]>("student/lessons/" + l.id + "/video");
+    if (clips[0] && (replay || !clips[0].watched))
+      openVideo({ lesson: l, clip: clips[0], replay });
+    else if (!replay) await begin(l);
+    else openVideo({ lesson: l, clip: clips[0], replay });
+  }
   function home() {
     setCurrent(undefined);
     refresh();
@@ -46,9 +83,73 @@ export function Learner() {
     <>
       <div className="heading">
         <h1>Mis sesiones</h1>
-        <Reload refresh={refresh} loading={loading} />
+        <Reload
+          refresh={() => {
+            refresh();
+            blocks.refresh();
+          }}
+          loading={loading}
+        />
       </div>
-      <ErrorText error={error || task.error} />
+      <ErrorText error={error || task.error || blocks.error} />
+      {blocks.items && blocks.items.length > 0 && (
+        <details className="block-menu">
+          <summary>Mis bloques · {blocks.items.length}</summary>
+          {blocks.items.map((b) => (
+            <div key={b.groupId + "-" + b.number} className="row spread">
+              <span>
+                {b.groupName} · {b.title}
+              </span>
+              <span className={"pill " + (b.active ? "green" : "")}>
+                {b.active ? "Habilitado" : "Bloqueado"}
+              </span>
+            </div>
+          ))}
+        </details>
+      )}
+      {watch && (
+        <Modal
+          title={watch.lesson.title}
+          wide
+          busy={task.busy}
+          close={() => openVideo(undefined)}
+        >
+          <div className="stack">
+            {watch.clip ? (
+              <>
+                <Player clip={watch.clip} />
+                <p>
+                  Mirá el video y confirmá cuando terminés. Esta confirmación se
+                  guarda con tu cuenta.
+                </p>
+                {!watch.replay && (
+                  <button
+                    disabled={task.busy}
+                    onClick={() =>
+                      task.run(async () => {
+                        await post(
+                          "student/lessons/" +
+                            watch.lesson.id +
+                            "/video/" +
+                            watch.clip.id +
+                            "/watched",
+                        );
+                        openVideo(undefined);
+                        await begin(watch.lesson);
+                      })
+                    }
+                  >
+                    Ya vi el video · Continuar
+                  </button>
+                )}
+              </>
+            ) : (
+              <p>Tu profesor aún no agregó un video para esta sesión.</p>
+            )}
+            <ErrorText error={task.error} />
+          </div>
+        </Modal>
+      )}
       {!items && !error && <p role="status">Cargando sesiones…</p>}
       {items && !items.length && (
         <section className="card">
@@ -59,15 +160,19 @@ export function Learner() {
         </section>
       )}
       {items &&
-        Array.from(new Set(items.map((l) => l.groupName))).map((name) => {
-          const group = items.filter((l) => l.groupName === name);
+        Array.from(new Set(items.map((l) => l.groupId))).map((id) => {
+          const group = items.filter((l) => l.groupId === id);
+          const name = group[0].groupName;
           const count = group.filter((l) => l.status === "PASSED").length;
           return (
-            <section key={name}>
+            <section key={id}>
               <div className="banner">
                 <div>
                   <span>{name}</span>
-                  <h2>Bloque 1</h2>
+                  <h2>
+                    {blocks.items?.find((b) => b.groupId === id && b.active)
+                      ?.title || "Bloque " + group[0].blockNo}
+                  </h2>
                   <p>{count} de 30 sesiones aprobadas</p>
                   <progress
                     aria-label="Sesiones aprobadas"
@@ -112,6 +217,24 @@ export function Learner() {
                           ? "Repasá los temas que fallaste para volver a evaluarte."
                           : l.questionCount + " preguntas por intento"}
                       </p>
+                      <details className="lesson-info">
+                        <summary>Indicaciones y video</summary>
+                        <p>
+                          {l.instructions ||
+                            "Seguí las consignas de cada ejercicio."}
+                        </p>
+                        <p>
+                          Tiempo orientativo ·{" "}
+                          {Object.values(l.minutes).reduce((a, b) => a + b, 0)}{" "}
+                          min
+                        </p>
+                        <button
+                          className="secondary"
+                          onClick={() => task.run(() => start(l, true))}
+                        >
+                          Ver video
+                        </button>
+                      </details>
                       {l.results.length > 0 && (
                         <details>
                           <summary>
@@ -125,23 +248,16 @@ export function Learner() {
                           ))}
                         </details>
                       )}
-                      {l.status !== "PASSED" && (
-                        <button
-                          disabled={task.busy || loading}
-                          onClick={() =>
-                            task.run(async () => {
-                              const attempt = await post<Attempt>(
-                                "student/lessons/" + l.id + "/start",
-                              );
-                              setCurrent({ lesson: l, attempt });
-                              window.scrollTo(0, 0);
-                            })
-                          }
-                        >
-                          {starts[l.status]}
-                          <ArrowRight size={18} />
-                        </button>
-                      )}
+                      {l.status !== "PASSED" &&
+                        l.status !== "REVIEW_PENDING" && (
+                          <button
+                            disabled={task.busy || loading}
+                            onClick={() => task.run(() => start(l))}
+                          >
+                            {starts[l.status]}
+                            <ArrowRight size={18} />
+                          </button>
+                        )}
                     </article>
                   );
                 })}
@@ -180,6 +296,12 @@ function Review({ attempt, id }: { attempt: number; id: number }) {
 }
 
 function Explanation({ feedback }: { feedback: Feedback }) {
+  if (feedback.pending)
+    return (
+      <p className="notice">
+        Tu profesor revisará esta respuesta antes de confirmar la nota.
+      </p>
+    );
   return (
     <div
       className={"notice " + (feedback.correct ? "good" : "bad")}
@@ -198,7 +320,12 @@ function Explanation({ feedback }: { feedback: Feedback }) {
   );
 }
 
-function Activity({ lesson, attempt, home }: Current & { home: () => void }) {
+function Activity({
+  lesson,
+  attempt,
+  home,
+  csrf,
+}: Current & { home: () => void }) {
   const [submitted, setSubmitted] = useState<Record<number, string>>({});
   const [index, setIndex] = useState(0),
     [answer, setAnswer] = useState(""),
@@ -211,19 +338,50 @@ function Activity({ lesson, attempt, home }: Current & { home: () => void }) {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [grade, index]);
+  const guard = useGuard(
+    attemptId,
+    attempt.enforceExit,
+    !!grade || !!feedback?.finished,
+    csrf,
+  );
+  const [responses, updateResponses] = useState<Record<number, string>>({});
+  if (!grade && guard.state !== "active")
+    return (
+      <section className="card work">
+        <h1>Actividad interrumpida</h1>
+        <p>Se detectó una salida. Las demás sesiones conservan su progreso.</p>
+        {guard.state === "done" ? (
+          <button onClick={home}>{back}</button>
+        ) : guard.state === "pending" ? (
+          <p>Confirmando el estado del intento…</p>
+        ) : (
+          <button onClick={guard.retry}>Volver a conectar</button>
+        )}
+      </section>
+    );
   if (grade)
     return (
       <section className="work">
         <div className="card result">
           {grade.passed && <CheckCircle2 size={38} />}
-          <h1>{grade.passed ? "¡Sesión aprobada!" : "Refuerzo pendiente"}</h1>
-          <h2>
-            {percent(grade)} · {grade.correct} de {grade.total} correctas
-          </h2>
+          <h1>
+            {grade.pending
+              ? "Pendiente de revisión"
+              : grade.passed
+                ? "¡Sesión aprobada!"
+                : "Refuerzo pendiente"}
+          </h1>
+          {!grade.pending && (
+            <h2>
+              {percent(grade)} · {grade.correct} de {grade.total} correctas
+            </h2>
+          )}
           <p>
-            {grade.passed
-              ? "Tu progreso quedó guardado."
-              : "Completá el refuerzo de los temas pendientes antes del próximo intento."}
+            {grade.pending
+              ? "La nota se calculará al terminar la revisión docente."
+              : grade.passed
+                ? "Tu progreso quedó guardado."
+                : "Completá el refuerzo de los temas pendientes antes del próximo intento."}
           </p>
           <button onClick={home}>{back}</button>
         </div>
@@ -245,6 +403,11 @@ function Activity({ lesson, attempt, home }: Current & { home: () => void }) {
           className="plain link"
           disabled={task.busy}
           onClick={() => {
+            if (attempt.enforceExit) {
+              if (confirm("¿Salir y anular el intento actual?"))
+                guard.exit("Salida voluntaria");
+              return;
+            }
             if (
               mode !== "EXAM" ||
               window.confirm(
@@ -262,6 +425,16 @@ function Activity({ lesson, attempt, home }: Current & { home: () => void }) {
         {labels[mode]} · Sesión {lesson.position}
       </p>
       <h1>{lesson.title}</h1>
+      {guard.offline && (
+        <p className="notice bad">
+          Sin conexión. Conservá la página abierta y reintentá al volver
+          internet.
+        </p>
+      )}
+      {lesson.instructions && <p>{lesson.instructions}</p>}
+      {attempt.enforceExit && (
+        <small>Si salís o cambiás de pestaña se reinicia este intento.</small>
+      )}
       {mode === "EXAM" ? (
         <form
           className="stack"
@@ -286,19 +459,14 @@ function Activity({ lesson, attempt, home }: Current & { home: () => void }) {
           </p>
           {questions.map((q, i) => (
             <article className="card" key={q.id}>
-              <label>
-                <span className="number">Pregunta {i + 1}</span>
-                <span className="prompt">{q.prompt}</span>
-                <input
-                  name={String(q.id)}
-                  placeholder="Tu respuesta"
-                  required
-                  pattern=".*\S.*"
-                  maxLength={250}
-                  spellCheck={false}
-                  autoComplete="off"
-                />
-              </label>
+              <p className="number">
+                Pregunta {i + 1} {q.section ? "· " + q.section : ""}
+              </p>
+              <PromptField
+                q={q}
+                value={responses[q.id] || ""}
+                onChange={(v) => updateResponses({ ...responses, [q.id]: v })}
+              />
               <Review attempt={attemptId} id={q.id} />
             </article>
           ))}
@@ -334,20 +502,14 @@ function Activity({ lesson, attempt, home }: Current & { home: () => void }) {
               );
             }}
           >
-            <label>
-              <span className="prompt">{question.prompt}</span>
-              <input
-                autoFocus
-                value={answer}
-                onChange={(e) => setAnswer(e.target.value)}
-                disabled={!!feedback || task.busy}
-                required
-                placeholder="Tu respuesta"
-                spellCheck={false}
-                maxLength={250}
-                autoComplete="off"
-              />
-            </label>
+            {question.section && <h3>{question.section}</h3>}
+            <PromptField
+              q={question}
+              focus
+              value={answer}
+              onChange={setAnswer}
+              disabled={!!feedback || task.busy}
+            />
             <ErrorText error={task.error} />
             {!feedback && (
               <button disabled={task.busy || !answer.trim()}>Comprobar</button>
