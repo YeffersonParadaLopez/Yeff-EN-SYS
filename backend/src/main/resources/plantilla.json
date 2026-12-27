@@ -1,0 +1,101 @@
+{
+  "title": "Saludos y presentaciones",
+  "questionsPerAttempt": 5,
+  "questions": [
+    {
+      "topic": "Saludos",
+      "prompt": "Entrás al aula a las 8 de la mañana. Completá «Good ___».",
+      "answers": [
+        "morning"
+      ],
+      "explanation": "Morning indica que todavía es de mañana.",
+      "difficulty": 1
+    },
+    {
+      "topic": "Presentación",
+      "prompt": "Tu personaje se llama Sol. Completá «My ___ is Sol».",
+      "answers": [
+        "name"
+      ],
+      "explanation": "Name significa nombre. La frase completa presenta a Sol.",
+      "difficulty": 1
+    },
+    {
+      "topic": "Estado de ánimo",
+      "prompt": "Contestá «How are you?» con una frase que use fine.",
+      "answers": [
+        "I am fine",
+        "I'm fine",
+        "I’m fine"
+      ],
+      "explanation": "Podés juntar I am en I'm. Las dos formas expresan lo mismo.",
+      "difficulty": 1
+    },
+    {
+      "topic": "Edad",
+      "prompt": "Tom tiene diez años. Completá lo que dice «I ___ ten years old».",
+      "answers": [
+        "am"
+      ],
+      "explanation": "Para decir la edad en inglés, Tom usa I am, aunque en español diga «tengo».",
+      "difficulty": 1
+    },
+    {
+      "topic": "Despedidas",
+      "prompt": "Te vas a dormir. Completá «Good ___».",
+      "answers": [
+        "night"
+      ],
+      "explanation": "Good night sirve para despedirte antes de dormir.",
+      "difficulty": 1
+    },
+    {
+      "topic": "Saludos",
+      "prompt": "Llegás a clase a las 8 de la noche. Completá tu saludo «Good ___».",
+      "answers": [
+        "evening"
+      ],
+      "explanation": "Al llegar de noche se dice Good evening. Usá Good night para despedirte.",
+      "difficulty": 1
+    },
+    {
+      "topic": "Presentación",
+      "prompt": "Presentate como Alex. Usá My name is o una forma de I am seguida del nombre.",
+      "answers": [
+        "My name is Alex",
+        "I am Alex",
+        "I'm Alex",
+        "I’m Alex"
+      ],
+      "explanation": "Con My name is decís cómo te llamás. Con I am decís quién sos.",
+      "difficulty": 1
+    },
+    {
+      "topic": "Estado de ánimo",
+      "prompt": "Querés saber cómo está tu compañero. Completá «How ___ you?».",
+      "answers": [
+        "are"
+      ],
+      "explanation": "How are you? pregunta cómo se siente la otra persona.",
+      "difficulty": 1
+    },
+    {
+      "topic": "Edad",
+      "prompt": "Mia tiene once años. Completá su respuesta «I am eleven ___ old».",
+      "answers": [
+        "years"
+      ],
+      "explanation": "Después de eleven va el plural years. La expresión termina en old.",
+      "difficulty": 1
+    },
+    {
+      "topic": "Despedidas",
+      "prompt": "Volvés a ver al grupo mañana. Completá «See you ___» con la palabra para «mañana» como día siguiente.",
+      "answers": [
+        "tomorrow"
+      ],
+      "explanation": "Tomorrow indica el día siguiente. Morning nombra una parte del día.",
+      "difficulty": 1
+    }
+  ]
+}
