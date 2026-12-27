@@ -30,3 +30,5 @@ Guia-docente.md
 *.csv
 *.zip
 private/
+
+.attach_pid*

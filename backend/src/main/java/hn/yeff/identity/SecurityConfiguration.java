@@ -71,7 +71,7 @@ class SecurityConfiguration {
                 .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers("/api/auth/me", "/api/auth/password", "/api/auth/logout").authenticated()
-                .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml", "/swagger-ui/**", "/swagger-ui.html", "/webjars/**").hasRole("TEACHER")
+                .requestMatchers(CurrentAccountFilter.DOCUMENTATION).hasRole("TEACHER")
                 .requestMatchers("/api/teacher/**").hasRole("TEACHER")
                 .requestMatchers("/api/student/**").hasRole("STUDENT")
                 .requestMatchers("/api/**").denyAll()

@@ -77,6 +77,7 @@ class AccessIntegrationTest {
         login(browser, key, null, 200);
         // Al pedir recursos estáticos el navegador omite la cookie de /api.
         mvc.perform(get("/yeff.svg").session(browser));
+        mvc.perform(get("/v3/api-docs").session(browser)).andExpect(status().isForbidden());
         assertThat(browser.isInvalid()).isFalse();
         mvc.perform(get("/api/auth/me").session(browser).cookie(key)).andExpect(status().isOk());
 
