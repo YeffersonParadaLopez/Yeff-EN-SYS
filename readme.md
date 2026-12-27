@@ -8,22 +8,37 @@ Academia con paneles de profesor y alumno. Permite gestionar grupos, bloques y b
 
 Usá cuentas ficticias. Esta versión todavía necesita validación antes de un piloto con alumnos.
 
-## Probar en Linux
+## Actualizar y arrancar en Linux
 
-Si recibiste el paquete ejecutable, extraelo y abrí una terminal dentro de la carpeta que contiene `yeff.jar`. Con Java 21 instalado, ejecutá `bash iniciar.sh`.
-
-Para compilar desde GitHub necesitás JDK 21, Maven 3.9, Node.js 24 y npm. Desde la raíz del repositorio, en la rama de trabajo, ejecutá lo siguiente.
+Desde la raíz de tu copia del repositorio, con el servidor detenido, ejecutá estos comandos.
 
 ```bash
-bash scripts/compilar.sh
-bash scripts/iniciar.sh
+git switch develop
+git pull --ff-only origin develop
+bash iniciar.sh
 ```
+
+Si todavía no existe la rama local, ejecutá antes `git fetch origin`. Guardá tus cambios locales antes de cambiar de rama. El modo `--ff-only` se detiene si hay historial divergente. No borres cambios para resolverlo.
+
+Para la primera compilación usá una de estas opciones.
+
+- **Java local** con JDK 21, Maven 3.9 o superior, Node 24 y npm. El lanzador compila, prueba y arranca el servidor. Si el ejecutable está actualizado, basta Java 21.
+- **Docker** con Docker Compose v2. Si la cadena de compilación local no está disponible, el lanzador puede construir la aplicación en un contenedor. También podés elegirlo con `bash iniciar.sh --docker`.
+
+Cada modo usa su propio almacenamiento. Mantené el modo que elegiste para seguir viendo los datos. Usá `bash iniciar.sh --local` para elegir Java sin recurrir a Docker. La primera compilación descarga dependencias. Si ya tenés información en la instalación anterior, conservá una [copia cifrada](docs/respaldo.md) antes de actualizar.
 
 El primer arranque pide que elijás una contraseña local de 12 a 128 caracteres para **profesor**. No aparece en pantalla al escribirla. Cuando veás `Started YeffApplication`, abrí [la academia local](http://127.0.0.1:8080). Dejá la terminal abierta. Para detenerla usá Ctrl+C.
 
 El archivo `frontend/index.html` se sirve a través del proyecto compilado. Los dos archivos iniciales vacíos de HTML y CSS de la raíz se conservaron y no se usan para arrancar la aplicación.
 
-## Recorrido de prueba
+## Abrir las 30 sesiones por primera vez
+
+1. Con la cuenta **profesor**, creá una clase. En **Sesiones → Importar** elegí un bloque con sus 30 posiciones libres.
+2. Pulsá **Elegir clave privada** y seleccioná el archivo de clave que recibiste por separado. Guardalo fuera del repositorio y conservá una copia privada para otra instalación.
+3. Revisá el listado y pulsá **Guardar como borradores**. Los contenidos se guardan en la base de esa instalación. En las siguientes entradas ya estarán disponibles para revisar y publicar desde **Editar**.
+4. Para otra clase elegí **Importar → Copiar desde otro bloque**. Se conservan las clases separadas. No necesitás seleccionar la clave otra vez.
+
+## Recorrido de prueba con la plantilla pública
 
 1. Como **profesor**, presioná **Crear clase** y después **Agregar alumno**. Elegí un nombre ficticio y una contraseña distinta.
 2. En **Sesiones**, presioná **Nueva sesión** y **Usar plantilla**. Revisá las diez preguntas, cinco por intento. Podés escribir otras consignas y variantes. **Publicar sesión** deja la actividad disponible para la clase. Las modificaciones posteriores generan versiones nuevas.
@@ -60,6 +75,6 @@ El script instala las versiones del archivo de bloqueo, corre Vitest, compila, e
 
 ## Alcance y material del profesor
 
-Se admite un bloque activo por clase y hasta 30 sesiones por bloque. Para usar la carpeta privada del docente, creá una clase vacía y abrí **Sesiones** → **Importar**. El banco curricular, sus respuestas y los videos no se incluyen en el repositorio público. La plantilla de demostración es independiente. No guardés material sensible en el directorio de recursos del navegador.
+Se admite un bloque activo por clase y hasta 30 sesiones por bloque. El repositorio distribuye únicamente la versión cifrada del banco privado. La clave, los archivos originales, las grabaciones y los datos de alumnos permanecen fuera de Git. La plantilla de demostración es independiente.
 
 El modo local usa H2 y videos MP4 en disco. La integración con Oracle Free se ensaya con Docker. Para usar Bunny Stream o el servidor de un piloto, revisá [la guía operativa](docs/despliegue.md). No hay despliegue público. El tiempo de 90 minutos es configurable y orientativo. Un navegador autorizado identifica una instalación con cookie y no garantiza un dispositivo físico único. Las salidas detectadas requieren interpretación docente.

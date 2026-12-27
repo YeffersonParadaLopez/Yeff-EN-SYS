@@ -7,7 +7,15 @@
 1. Ingresá con **profesor**. El botón con tu inicial abre **Mi cuenta**. Usalo para cambiar tu contraseña o cerrar sesión.
 2. Pulsá **Crear clase**, asignale un nombre y seleccioná **Agregar alumno**. Para practicar usá un alias ficticio y una contraseña de prueba de al menos 12 caracteres. En **Accesos** podés cerrar sesiones, limitar el navegador autorizado y restablecer el acceso. Consultá [el procedimiento](acceso.md).
 3. Cada clase recibe un bloque inicial. En **Sesiones** elegí el bloque que querés editar. Crear un bloque deja el actual en funcionamiento. **Activar bloque** cambia lo que puede abrir el grupo y conserva resultados previos. Archivar retira contenido de circulación. Restaurar un bloque no lo activa.
-4. Para compartir material entre clases, usá **Duplicar** sobre una sesión, elegí grupo y bloque de destino, y revisá el borrador. El duplicado es independiente. No transfiere alumnos, calificaciones ni videos. Para distribuir un bloque entero importá el mismo archivo en cada grupo.
+4. Para compartir material entre clases, usá **Duplicar** sobre una sesión, elegí grupo y bloque de destino, y revisá el borrador. El duplicado es independiente. No transfiere alumnos, calificaciones ni videos. Para distribuir un bloque completo elegí **Sesiones → Importar → Copiar desde otro bloque** en el grupo de destino. Se usa cada borrador existente o la versión publicada cuando no hay borrador. Se excluyen sesiones archivadas.
+
+### Abrir el bloque cifrado
+
+El bloque 1 incluye 30 sesiones con 883 consignas de práctica y 300 de evaluación. Para cargarlo una vez, elegí una clase de prueba y un bloque vacío. En **Sesiones → Importar → Elegir clave privada** seleccioná el archivo de clave que recibiste aparte. La contraseña de profesor tiene una función distinta. La aplicación muestra las sesiones disponibles. Guardalas como borradores y comprobá el contenido y los tiempos antes de publicar. Las grabaciones se agregan aparte.
+
+Usá un navegador moderno desde localhost o HTTPS. El navegador abre el banco con Web Crypto y AES-256-GCM. Solo al confirmar la importación envía las sesiones y respuestas legibles al servidor de la academia para guardarlas en su base de datos. La clave no se transmite. El cifrado del archivo en Git no cifra la base local. Protegé el acceso a la computadora y hacé [copias cifradas](respaldo.md).
+
+Mantené el archivo de clave fuera de la carpeta del proyecto. Cualquier persona con la clave puede abrir la versión pública cifrada, incluso si después se reemplaza el archivo. Si se pierde la clave, los contenidos que ya guardaste siguen en la base. Para una instalación vacía necesitarás la clave original o una copia recuperable de los datos.
 
 ### Crear e importar contenido
 

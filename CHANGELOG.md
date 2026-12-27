@@ -1,5 +1,10 @@
 # Cambios
 
+## Rama de desarrollo · 2026-12-27
+
+- Un solo lanzador desde un clon de Git para compilar y arrancar con Java local o Docker Compose.
+- Banco del primer bloque cifrado. El profesor lo abre con un archivo de clave separado y puede duplicar el contenido entre grupos.
+
 ## 0.2.0 · Desarrollo local · 2026-12-27
 
 - Cuentas suspendibles, restablecimiento, control por navegador, cierre de sesiones y eventos de acceso.
