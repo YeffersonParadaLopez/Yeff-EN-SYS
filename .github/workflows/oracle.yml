@@ -1,0 +1,25 @@
+name: Integración de Docker y Oracle Free
+on:
+  pull_request:
+    branches:
+      - feature/fundamentos
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oracle-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  oracle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Probar el recorrido de la academia sobre Oracle Free
+        run: bash scripts/oracle-check.sh

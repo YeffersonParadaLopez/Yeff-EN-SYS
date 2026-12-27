@@ -1,7 +1,7 @@
 name: Verificar la academia
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [develop, main, feature/fundamentos]
   push:
     branches: [develop, main]
   workflow_dispatch:
