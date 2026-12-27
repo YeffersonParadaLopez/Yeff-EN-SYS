@@ -18,6 +18,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verificar los asistentes de instalación y configuración
+        run: |
+          bash scripts/test-requisitos.sh
+          bash scripts/test-configurar.sh
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -35,3 +39,20 @@ jobs:
             export CHROMIUM_PATH="$(command -v google-chrome)"
           fi
           bash scripts/verificar.sh
+      - name: Empaquetar la versión probada
+        run: bash scripts/empaquetar.sh
+      - name: Ensayar el despliegue desde el paquete
+        shell: bash
+        run: |
+          bash dist/yeff/deploy.sh ensayo
+          cd dist/yeff
+          sha256sum --check SHA256SUMS
+          # El ensayo no debe dejar certificados, datos ni otros archivos en el paquete.
+          diff <(awk '{print $2}' SHA256SUMS | sort) \
+               <(find . ! -type d ! -path ./SHA256SUMS -printf '%P\n' | sort)
+      - name: Guardar el paquete de despliegue
+        uses: actions/upload-artifact@v7
+        with:
+          name: Yeff-EN-SYS-${{ github.event.pull_request.head.sha || github.sha }}
+          path: dist/yeff/
+          if-no-files-found: error
