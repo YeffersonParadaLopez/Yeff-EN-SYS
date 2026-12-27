@@ -12,7 +12,9 @@ image="$run_id:local"
 oracle_image="gvenzl/oracle-free:23-slim-faststart"
 client_image="python:3.13-alpine"
 
+credentials=$(mktemp -d)
 cleanup() {
+  rm -rf -- "$credentials"
   docker container rm --force --volumes "$client" "$application" "$database" >/dev/null 2>&1 || true
   docker network rm "$run_id" >/dev/null 2>&1 || true
   docker image rm "$image" >/dev/null 2>&1 || true
@@ -64,12 +66,18 @@ if [[ "$ready" != true ]]; then
 fi
 
 # Los tres contenedores comparten localhost dentro del espacio de red de la base.
-export YEFF_DB_PASSWORD="$APP_USER_PASSWORD"
+# El servidor lee los mismos archivos privados que en el despliegue.
+(
+  umask 077
+  printf '%s' "$APP_USER_PASSWORD" > "$credentials/YEFF_DB_PASSWORD"
+  printf '%s' "$YEFF_ADMIN_PASSWORD" > "$credentials/YEFF_ADMIN_PASSWORD"
+  printf '%s' 'YEFF_CI' > "$credentials/YEFF_DB_USERNAME"
+  printf '%s' 'jdbc:oracle:thin:@//127.0.0.1:1521/FREEPDB1' > "$credentials/YEFF_DB_URL"
+)
 docker run --detach --name "$application" --network "container:$database" \
   --env SERVER_ADDRESS=127.0.0.1 --env SERVER_PORT=8080 \
-  --env SPRING_PROFILES_ACTIVE=oracle --env YEFF_ADMIN_PASSWORD \
-  --env YEFF_DB_USERNAME=YEFF_CI --env YEFF_DB_PASSWORD \
-  --env YEFF_DB_URL='jdbc:oracle:thin:@//127.0.0.1:1521/FREEPDB1' \
+  --env SPRING_PROFILES_ACTIVE=oracle --env SPRING_CONFIG_IMPORT=configtree:/run/yeff/ \
+  --user "$(id -u):$(id -g)" --volume "$credentials:/run/yeff:ro" \
   "$image" >/dev/null
 
 # La prueba HTTP usa una sesión de profesor y otra de alumno con cookies y CSRF independientes.
@@ -131,6 +139,7 @@ for _ in range(5):
     time.sleep(2)
 assert profile and profile["role"] == "TEACHER"
 assert teacher("auth/me") == profile
+assert teacher("health/ready") == {"status": "UP"}
 teacher("teacher/groups", {"name": "Clase de integración"})
 group, = teacher("teacher/groups")
 path = f'teacher/groups/{group["id"]}'
