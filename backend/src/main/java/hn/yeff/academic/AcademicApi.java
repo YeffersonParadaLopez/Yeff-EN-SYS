@@ -53,24 +53,32 @@ final class AcademicApi {
                    @Min(0) @Max(180) int intensive, @Min(0) @Max(180) int integration,
                    @Min(0) @Max(180) int exam) {}
 
+    record PracticeSection(@NotBlank @Size(max = 100) String name, @Min(1) @Max(50) int count) {
+        PracticeSection {
+            if (name != null) name = name.strip();
+        }
+    }
+
     record NewLesson(@NotBlank @Size(max = 100) String title,
-                     @NotNull @Size(max = 50) List<@NotNull @Valid NewQuestion> questions,
+                     @NotNull @Size(max = 200) List<@NotNull @Valid NewQuestion> questions,
                      @Min(1) @Max(50) Integer questionsPerAttempt,
                      @Size(max = 1000) String instructions, @Valid Minutes minutes,
-                     @Size(max = 50) List<@NotNull @Valid NewQuestion> examQuestions,
-                     @Min(1) @Max(50) Integer examQuestionsPerAttempt) {
+                     @Size(max = 200) List<@NotNull @Valid NewQuestion> examQuestions,
+                     @Min(1) @Max(50) Integer examQuestionsPerAttempt,
+                     @Size(max = 50) List<@NotNull @Valid PracticeSection> practiceSections) {
         NewLesson {
+            if (practiceSections == null) practiceSections = List.of();
             if (instructions == null) instructions = "";
             if (minutes == null) minutes = new Minutes(10, 20, 35, 10, 15);
             if (examQuestions == null) examQuestions = List.of();
-            if (questionsPerAttempt == null && questions != null) questionsPerAttempt = Math.max(1, questions.size());
+            if (questionsPerAttempt == null && questions != null) questionsPerAttempt = Math.clamp(questions.size(), 1, 50);
             if (examQuestionsPerAttempt == null) {
-                examQuestionsPerAttempt = examQuestions.isEmpty() ? questionsPerAttempt : examQuestions.size();
+                examQuestionsPerAttempt = examQuestions.isEmpty() ? questionsPerAttempt : Math.min(50, examQuestions.size());
             }
         }
 
         NewLesson(String title, List<NewQuestion> questions, Integer questionsPerAttempt) {
-            this(title, questions, questionsPerAttempt, null, null, null, null);
+            this(title, questions, questionsPerAttempt, null, null, null, null, null);
         }
     }
 
@@ -102,9 +110,11 @@ final class AcademicApi {
     enum Stage { PRACTICE, EXAM, REINFORCEMENT, REVIEW_PENDING, PASSED }
     record StudentLesson(long id, String groupName, String title, int position, int questionCount,
                          int bankSize, Stage status, List<Result> results, long groupId, int blockNo,
-                         String instructions, Minutes minutes, boolean enforceExit, int version) {}
+                         String instructions, Minutes minutes, boolean enforceExit, int version,
+                         String sectionName, int sectionIndex, int sectionCount) {}
     record Question(long id, String prompt, String type, List<String> options, String section) {}
-    record Activity(long attemptId, Stage mode, List<Question> questions, boolean enforceExit) {}
+    record Activity(long attemptId, Stage mode, List<Question> questions, boolean enforceExit,
+                    String sectionName, int sectionIndex, int sectionCount) {}
     record Correction(boolean correct, String expected, String explanation, boolean finished) {}
     record Feedback(long questionId, boolean correct, String expected, String explanation, boolean pending) {}
     record Grade(long lessonId, long attemptId, int correct, int total, boolean passed,

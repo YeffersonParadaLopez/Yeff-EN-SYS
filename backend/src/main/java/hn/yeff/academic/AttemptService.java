@@ -45,26 +45,28 @@ class AttemptService {
         Stage stage = last.map(AcademicQueries.Attempt::stage).orElse(PRACTICE);
         if (stage == PASSED) throw conflict("Ya aprobaste esta sesión.");
         if (stage == REVIEW_PENDING) throw conflict("Tu profesor todavía está revisando la evaluación.");
-        if (last.isPresent() && !last.get().finished()) {
-            return activity(last.get().id(), stage, available.enforce());
-        }
 
         // Hasta terminar el recorrido, la evaluación y los refuerzos usan la versión de la práctica.
         int version = last.map(AcademicQueries.Attempt::version).orElse(available.version());
-        record Settings(int practiceSize, int examSize, boolean separate) {}
+        record Settings(int practiceSize, int examSize, boolean separate, List<PracticeSection> sections) {}
         var settings = db.queryForObject("""
-                SELECT practice_size, exam_size, separate_exam FROM lesson_release
+                SELECT practice_size, exam_size, separate_exam, practice_sections_json FROM lesson_release
                  WHERE lesson_id = ? AND version_no = ?
-                """, (rs, row) -> new Settings(rs.getInt(1), rs.getInt(2), rs.getInt(3) == 1), lesson, version);
-        int count = stage == EXAM ? settings.examSize() : settings.practiceSize();
+                """, (rs, row) -> new Settings(rs.getInt(1), rs.getInt(2), rs.getInt(3) == 1,
+                publications.sections(rs.getString(4))), lesson, version);
+        var step = AcademicQueries.step(last, stage, settings.sections(), settings.practiceSize(), settings.examSize());
+        if (last.isPresent() && !last.get().finished()) {
+            return activity(last.get().id(), stage, available.enforce(), step);
+        }
         String purpose = stage == EXAM && settings.separate() ? "EXAM" : "PRACTICE";
         var bank = db.query("""
                 SELECT q.id, q.topic, q.difficulty,
                        COALESCE((SELECT MAX(a.id) FROM attempt_item i JOIN learning_attempt a ON a.id = i.attempt_id
                                   WHERE i.question_id = q.id AND a.student_id = ? AND a.lesson_id = q.lesson_id), 0)
                   FROM bank_question q WHERE q.lesson_id = ? AND q.version_no = ? AND q.purpose = ?
+                    AND (? = 0 OR q.section_title = ?)
                 """, (rs, row) -> new ExerciseSelector.Candidate(rs.getLong(1), rs.getString(2),
-                        rs.getInt(3), rs.getLong(4)), student, lesson, version, purpose);
+                        rs.getInt(3), rs.getLong(4)), student, lesson, version, purpose, step.name().isEmpty() ? 0 : 1, step.name());
         Map<String, Integer> quotas = new HashMap<>();
         if (stage == REINFORCEMENT) {
             db.query("""
@@ -82,31 +84,31 @@ class AttemptService {
             previousExam = Set.copyOf(db.queryForList("""
                     SELECT question_id FROM attempt_item WHERE attempt_id = (
                         SELECT MAX(id) FROM learning_attempt
-                         WHERE student_id = ? AND lesson_id = ? AND activity = 'EXAM' AND voided_at IS NULL)
+                         WHERE student_id = ? AND lesson_id = ? AND activity = 'EXAM')
                     """, Long.class, student, lesson));
         }
-        var chosen = ExerciseSelector.choose(bank, count, quotas, previousExam);
+        var chosen = ExerciseSelector.choose(bank, step.count(), quotas, previousExam);
         long id = db.queryForObject("SELECT academic_id.NEXTVAL FROM dual", Long.class);
         db.update("""
-                INSERT INTO learning_attempt(id, student_id, lesson_id, activity, lesson_version)
-                VALUES(?, ?, ?, ?, ?)
-                """, id, student, lesson, stage.name(), version);
+                INSERT INTO learning_attempt(id, student_id, lesson_id, activity, lesson_version, practice_step, practice_total)
+                VALUES(?, ?, ?, ?, ?, ?, ?)
+                """, id, student, lesson, stage.name(), version, step.index(), step.total());
         int position = 0;
         for (long question : chosen) {
             db.update("INSERT INTO attempt_item(attempt_id, item_no, question_id) VALUES(?, ?, ?)",
                     id, ++position, question);
         }
-        return activity(id, stage, available.enforce());
+        return activity(id, stage, available.enforce(), step);
     }
 
-    private Activity activity(long id, Stage stage, boolean enforce) {
+    private Activity activity(long id, Stage stage, boolean enforce, AcademicQueries.Step step) {
         var questions = db.query("""
                 SELECT q.id, q.prompt, q.question_type, q.options_json, q.section_title
                   FROM attempt_item i JOIN bank_question q ON q.id = i.question_id
                  WHERE i.attempt_id = ? AND i.response_text IS NULL ORDER BY i.item_no
                 """, (rs, row) -> new Question(rs.getLong(1), rs.getString(2), rs.getString(3),
                 publications.options(rs.getString(4)), Objects.toString(rs.getString(5), "")), id);
-        return new Activity(id, stage, questions, enforce);
+        return new Activity(id, stage, questions, enforce, step.name(), step.index(), step.total());
     }
 
     Correction answer(String username, long id, Answer response) {

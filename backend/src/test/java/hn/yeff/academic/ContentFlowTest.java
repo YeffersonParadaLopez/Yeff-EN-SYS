@@ -209,4 +209,78 @@ class ContentFlowTest {
         var reinforcement = start(id);
         assertThat(reinforcement.at("/questions/0/type").asText()).isEqualTo("CHOICE");
     }
+
+    @Test
+    void sectionsApplyIndividualQuotasAndOnlyTheExitedSectionRepeats() throws Exception {
+        var bank = new ArrayList<Map<String, Object>>();
+        for (int i = 0; i < 6; i++) {
+            bank.add(Map.of("prompt", "Saludo " + i, "section", i < 2 ? "Guiada" : "Intensiva",
+                    "topic", "Saludos", "answers", List.of("Hello"), "explanation", "Es un saludo."));
+        }
+        var lesson = new HashMap<String, Object>();
+        lesson.put("title", "Dos apartados");
+        lesson.put("questions", bank);
+        lesson.put("questionsPerAttempt", 3);
+        lesson.put("practiceSections", List.of(Map.of("name", "Guiada", "count", 3)));
+        write(teacher, group + "/lessons", lesson, 400);
+        lesson.put("practiceSections", List.of(Map.of("name", "Guiada", "count", 1),
+                Map.of("name", "Intensiva", "count", 2)));
+        write(teacher, group + "/lessons", lesson, 204);
+        write(teacher, group + "/policy", Map.of("enforceExit", true), 204);
+        var lessonInfo = read(current, LESSONS).get(0);
+        long id = lessonInfo.get("id").asLong();
+        assertThat(lessonInfo.get("sectionName").asText()).isEqualTo("Guiada");
+        assertThat(lessonInfo.get("sectionCount").asInt()).isEqualTo(2);
+        assertThat(lessonInfo.get("questionCount").asInt()).isEqualTo(1);
+        assertThat(read(teacher, EDIT + id + "/draft").at("/practiceSections/1/name").asText()).isEqualTo("Intensiva");
+        var first = start(id);
+        assertThat(first.get("questions").size()).isEqualTo(1);
+        write(current, ATTEMPTS + first.get("attemptId") + "/answer", Map.of(
+                "questionId", first.at("/questions/0/id"), "answer", "Hello"), 200);
+        var second = start(id);
+        assertThat(second.get("sectionIndex").asInt()).isEqualTo(2);
+        assertThat(second.get("sectionName").asText()).isEqualTo("Intensiva");
+        assertThat(second.get("questions").size()).isEqualTo(2);
+        var interrupted = ATTEMPTS + second.get("attemptId");
+        write(current, interrupted + "/answer", Map.of(
+                "questionId", second.at("/questions/0/id"), "answer", "Hello"), 200);
+        assertThat(start(id).get("questions").size()).isEqualTo(1);
+        write(current, interrupted + "/exit", Map.of("reason", "Salida"), 204);
+        var retry = start(id);
+        assertThat(retry.get("questions").size()).isEqualTo(2);
+        assertThat(retry.get("sectionIndex").asInt()).isEqualTo(2);
+        for (var q : retry.get("questions")) {
+            assertThat(second.get("questions")).doesNotContain(q);
+            assertThat(q.get("section").asText()).isEqualTo("Intensiva");
+            write(current, ATTEMPTS + retry.get("attemptId") + "/answer",
+                    Map.of("questionId", q.get("id"), "answer", "Hello"), 200);
+        }
+        var exam = start(id);
+        assertThat(exam.get("mode").asText()).isEqualTo("EXAM");
+        assertThat(exam.get("questions").size()).isEqualTo(3);
+    }
+
+    @Test
+    void twoHundredQuestionsAreAllowedPerBankWithFiftySelectedAtMost() throws Exception {
+        var bank = new ArrayList<Map<String, Object>>();
+        for (int i = 0; i < 201; i++) {
+            bank.add(Map.of("prompt", "Ejercicio " + i, "topic", "Saludos",
+                    "answers", List.of("Hello"), "explanation", "Es un saludo."));
+        }
+        var content = new HashMap<String, Object>();
+        content.put("title", "Banco extenso");
+        content.put("questions", bank);
+        content.put("examQuestions", bank);
+        write(teacher, group + "/lessons", content, 400);
+        bank.removeLast();
+        content.put("questionsPerAttempt", 51);
+        write(teacher, group + "/lessons", content, 400);
+        content.remove("questionsPerAttempt");
+        write(teacher, group + "/lessons", content, 204);
+        var lesson = read(current, LESSONS).get(0);
+        assertThat(lesson.path("bankSize").asInt()).isEqualTo(200);
+        long id = lesson.get("id").asLong();
+        assertThat(read(teacher, EDIT + id + "/draft").path("examQuestions").size()).isEqualTo(200);
+        assertThat(start(id).path("questions").size()).isEqualTo(50);
+    }
 }

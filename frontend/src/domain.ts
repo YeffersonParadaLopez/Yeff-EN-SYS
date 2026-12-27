@@ -73,7 +73,9 @@ export type Question = {
   answers: string[];
   difficulty: number;
 };
+export type SectionQuota = { name: string; count: number };
 export type Draft = {
+  practiceSections?: SectionQuota[];
   instructions?: string;
   minutes?: Minutes;
   examQuestions?: Question[];
@@ -84,18 +86,24 @@ export type Draft = {
   questions: Question[];
 };
 export type Mode = "PRACTICE" | "EXAM" | "REINFORCEMENT";
-export type StudentLesson = Lesson & {
-  groupName: string;
-  results: Result[];
-  status: Mode | "PASSED" | "REVIEW_PENDING";
-  groupId: number;
-  blockNo: number;
-  instructions: string;
-  minutes: Minutes;
-  enforceExit: boolean;
-  version: number;
+type SectionProgress = {
+  sectionIndex?: number;
+  sectionName?: string;
+  sectionCount?: number;
 };
-export type Attempt = {
+export type StudentLesson = Lesson &
+  SectionProgress & {
+    groupName: string;
+    results: Result[];
+    status: Mode | "PASSED" | "REVIEW_PENDING";
+    groupId: number;
+    blockNo: number;
+    instructions: string;
+    minutes: Minutes;
+    enforceExit: boolean;
+    version: number;
+  };
+export type Attempt = SectionProgress & {
   attemptId: number;
   mode: Mode;
   questions: Prompt[];

@@ -42,6 +42,11 @@ class Publications {
         return decode(text, Minutes.class);
     }
 
+    List<PracticeSection> sections(String text) {
+        if (text == null) return List.of();
+        return Arrays.asList(decode(text, PracticeSection[].class));
+    }
+
     List<String> options(String text) {
         if (text == null) return List.of();
         try {
@@ -65,9 +70,11 @@ class Publications {
         int separate = content.examQuestions().isEmpty() ? 0 : 1;
         db.update("""
                 INSERT INTO lesson_release(lesson_id, version_no, title, practice_size, exam_size,
-                    separate_exam, instructions, minutes_json) VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+                    separate_exam, instructions, minutes_json, practice_sections_json)
+                VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, lesson, version, content.title().strip(), content.questionsPerAttempt(),
-                content.examQuestionsPerAttempt(), separate, content.instructions(), encode(content.minutes()));
+                content.examQuestionsPerAttempt(), separate, content.instructions(), encode(content.minutes()),
+                encode(content.practiceSections()));
         saveBank(lesson, version, "PRACTICE", content.questions());
         saveBank(lesson, version, "EXAM", content.examQuestions());
         db.update("UPDATE lesson SET title = ?, batch_size = ?, current_version = ? WHERE id = ?",
@@ -83,9 +90,29 @@ class Publications {
         var topics = new HashSet<String>();
         validateBank(practices, topics, true);
         validateBank(draft.examQuestions(), topics, false);
+        if (!draft.practiceSections().isEmpty()) validateSections(draft);
         var m = draft.minutes();
         if (m.video() + m.guided() + m.intensive() + m.integration() + m.exam() == 0) {
             throw invalid("Indicá al menos un minuto de trabajo.");
+        }
+    }
+
+    private void validateSections(NewLesson draft) {
+        var names = new HashSet<String>();
+        int total = 0;
+        for (var section : draft.practiceSections()) {
+            if (!names.add(section.name())) throw invalid("Cada apartado debe tener un nombre único.");
+            long available = draft.questions().stream().filter(q -> q.section().strip().equals(section.name())).count();
+            if (section.count() > available) {
+                throw invalid("Faltan preguntas de práctica en el apartado «" + section.name() + "».");
+            }
+            total += section.count();
+        }
+        if (draft.questions().stream().anyMatch(q -> !names.contains(q.section().strip()))) {
+            throw invalid("Asigná cada pregunta de práctica a un apartado configurado.");
+        }
+        if (total != draft.questionsPerAttempt()) {
+            throw invalid("La suma de las cantidades por apartado debe coincidir con la cantidad de práctica.");
         }
     }
 
@@ -148,10 +175,10 @@ class Publications {
 
     NewLesson load(long lesson, int version) {
         var metadata = db.query("""
-                SELECT title, practice_size, exam_size, instructions, minutes_json
+                SELECT title, practice_size, exam_size, instructions, minutes_json, practice_sections_json
                   FROM lesson_release WHERE lesson_id = ? AND version_no = ?
                 """, (rs, row) -> new NewLesson(rs.getString(1), List.of(), rs.getInt(2), rs.getString(4),
-                        minutes(rs.getString(5)), List.of(), rs.getInt(3)), lesson, version)
+                        minutes(rs.getString(5)), List.of(), rs.getInt(3), sections(rs.getString(6))), lesson, version)
                 .stream().findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Versión no encontrada."));
         var answers = new HashMap<Long, List<String>>();
         var errors = new HashMap<Long, List<CommonError>>();
@@ -185,7 +212,7 @@ class Publications {
                     rs.getInt("space_sensitive") == 1, errors.get(id)));
         }, lesson, version);
         return new NewLesson(metadata.title(), practice, metadata.questionsPerAttempt(), metadata.instructions(),
-                metadata.minutes(), exam, metadata.examQuestionsPerAttempt());
+                metadata.minutes(), exam, metadata.examQuestionsPerAttempt(), metadata.practiceSections());
     }
 
     /** Agregar una variante no modifica la publicación con la que se calificó al alumno. */

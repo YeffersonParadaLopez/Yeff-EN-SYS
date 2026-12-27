@@ -26,7 +26,7 @@ class AcademicQueries {
     }
 
     private static final String HISTORY = """
-            SELECT a.id, a.student_id, a.lesson_id, a.activity, a.finished_at, a.lesson_version,
+            SELECT a.id, a.student_id, a.lesson_id, a.activity, a.finished_at, a.lesson_version, a.practice_step, a.practice_total,
                    COUNT(*) AS item_count, COALESCE(SUM(i.is_correct), 0) AS hits,
                    SUM(i.pending_review) AS waiting_count
               FROM learning_attempt a
@@ -35,12 +35,12 @@ class AcademicQueries {
               JOIN academy_group g ON g.id = l.group_id AND g.active_block = l.block_no
             """;
     private static final String HISTORY_GROUP = """
-             GROUP BY a.id, a.student_id, a.lesson_id, a.activity, a.finished_at, a.lesson_version
+             GROUP BY a.id, a.student_id, a.lesson_id, a.activity, a.finished_at, a.lesson_version, a.practice_step, a.practice_total
             """;
     private static final String HISTORY_ORDER = HISTORY_GROUP + " ORDER BY a.id";
     private static final String LESSONS = """
             SELECT l.id, r.title, l.display_order, r.practice_size, g.group_name, g.id AS group_id,
-                   l.block_no, g.enforce_exit, r.instructions, r.minutes_json, r.version_no,
+                   l.block_no, g.enforce_exit, r.instructions, r.minutes_json, r.version_no, r.practice_sections_json, r.exam_size,
                    (SELECT COUNT(*) FROM bank_question q WHERE q.lesson_id = l.id
                        AND q.version_no = r.version_no AND q.purpose = 'PRACTICE') AS bank_size
               FROM lesson l JOIN academy_group g ON g.id = l.group_id AND g.active_block = l.block_no
@@ -114,12 +114,16 @@ class AcademicQueries {
                 """, (rs, row) -> {
             long lesson = rs.getLong("id");
             var history = histories.getOrDefault(lesson, List.of());
+            Stage stage = history.isEmpty() ? PRACTICE : history.getLast().stage();
+            var step = step(history.isEmpty() ? Optional.empty() : Optional.of(history.getLast()), stage,
+                    publications.sections(rs.getString("practice_sections_json")), rs.getInt("practice_size"),
+                    rs.getInt("exam_size"));
             return new StudentLesson(lesson, rs.getString("group_name"), rs.getString("title"),
-                    rs.getInt("display_order"), rs.getInt("practice_size"), rs.getInt("bank_size"),
-                    history.isEmpty() ? PRACTICE : history.getLast().stage(), results(history), rs.getLong("group_id"),
+                    rs.getInt("display_order"), step.count(), rs.getInt("bank_size"),
+                    stage, results(history), rs.getLong("group_id"),
                     rs.getInt("block_no"), Objects.toString(rs.getString("instructions"), ""),
                     publications.minutes(rs.getString("minutes_json")), rs.getInt("enforce_exit") == 1,
-                    rs.getInt("version_no"));
+                    rs.getInt("version_no"), step.name(), step.index(), step.total());
         }, student);
     }
 
@@ -137,14 +141,27 @@ class AcademicQueries {
     private static Attempt attempt(ResultSet rs, int row) throws SQLException {
         return new Attempt(rs.getLong("id"), rs.getLong("student_id"), rs.getLong("lesson_id"),
                 Stage.valueOf(rs.getString("activity")), rs.getObject("finished_at") != null,
-                rs.getInt("hits"), rs.getInt("item_count"), rs.getInt("lesson_version"), rs.getInt("waiting_count") > 0);
+                rs.getInt("hits"), rs.getInt("item_count"), rs.getInt("lesson_version"), rs.getInt("waiting_count") > 0,
+                rs.getInt("practice_step"), rs.getInt("practice_total"));
+    }
+
+    record Step(String name, int index, int total, int count) {}
+
+    static Step step(Optional<Attempt> last, Stage stage, List<PracticeSection> sections, int practice, int exam) {
+        if (stage != PRACTICE || sections.isEmpty()) {
+            return new Step("", 1, 1, stage == PRACTICE ? practice : exam);
+        }
+        int index = last.map(a -> a.step + (a.finished ? 1 : 0)).orElse(1);
+        var section = sections.get(index - 1);
+        return new Step(section.name(), index, sections.size(), section.count());
     }
 
     record Attempt(long id, long studentId, long lessonId, Stage activity, boolean finished, int correct,
-                   int total, int version, boolean pending) {
+                   int total, int version, boolean pending, int step, int stepCount) {
         Stage stage() {
             if (!finished) return activity;
             if (pending) return REVIEW_PENDING;
+            if (activity == PRACTICE && step < stepCount) return PRACTICE;
             if (activity == EXAM) return Grading.passed(correct, total) ? PASSED : REINFORCEMENT;
             return EXAM;
         }

@@ -215,7 +215,18 @@ export function Learner() {
                       <p>
                         {l.status === "REINFORCEMENT"
                           ? "Repasá los temas que fallaste para volver a evaluarte."
-                          : l.questionCount + " preguntas por intento"}
+                          : l.status === "PRACTICE" && (l.sectionCount || 0) > 1
+                            ? "Apartado " +
+                              l.sectionIndex +
+                              " de " +
+                              l.sectionCount +
+                              " · " +
+                              l.sectionName
+                            : l.status === "PASSED"
+                              ? "Sesión completada"
+                              : l.status === "REVIEW_PENDING"
+                                ? "Tu profesor revisará las respuestas abiertas."
+                                : l.questionCount + " preguntas por intento"}
                       </p>
                       <details className="lesson-info">
                         <summary>Indicaciones y video</summary>
@@ -423,6 +434,12 @@ function Activity({
       )}
       <p className="number">
         {labels[mode]} · Sesión {lesson.position}
+        {(attempt.sectionCount || 0) > 1 && (
+          <>
+            {" "}
+            · Apartado {attempt.sectionIndex} de {attempt.sectionCount}
+          </>
+        )}
       </p>
       <h1>{lesson.title}</h1>
       {guard.offline && (

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BookCopy, Plus, Trash2, Eye, Save } from "lucide-react";
-import type { Draft, Group, Question, Minutes } from "./domain";
+import type { Draft, Group, Question, SectionQuota, Minutes } from "./domain";
 import { get, post, useTask, useList, ApiError } from "./api";
 import { ErrorText, Modal } from "./ui";
 import { PromptField } from "./PromptField";
@@ -91,6 +91,128 @@ export function Editor({
     ? draft.examQuestionsPerAttempt || 0
     : draft.questionsPerAttempt;
   const minutes = draft.minutes || defaults;
+  const sectionNames = [
+    ...new Set(draft.questions.map((q) => q.section?.trim() || "")),
+  ];
+  const configured = draft.practiceSections || [];
+  const sectioned = configured.length > 0;
+  const sectionSizes = sectionNames.map((name) => ({
+    name,
+    available: draft.questions.filter((q) => q.section?.trim() === name).length,
+  }));
+  function changeSections(sections: SectionQuota[]) {
+    update({
+      practiceSections: sections,
+      questionsPerAttempt: sections.length
+        ? sections.reduce((a, b) => a + b.count, 0)
+        : draft.questionsPerAttempt,
+    });
+  }
+  const sectionError =
+    sectioned &&
+    (sectionNames.includes("") ||
+      configured.length !== sectionNames.length ||
+      draft.questionsPerAttempt > 50 ||
+      configured.some(
+        (q) =>
+          !q.count ||
+          q.count >
+            (sectionSizes.find((s) => s.name === q.name)?.available || 0),
+      ));
+  const sectionControls = (
+    <div className="stack section-config">
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={sectioned}
+          disabled={
+            !sectioned &&
+            (sectionNames.includes("") || sectionNames.length > 50)
+          }
+          onChange={(e) =>
+            changeSections(
+              e.target.checked
+                ? sectionNames.map((name) => ({ name, count: 1 }))
+                : [],
+            )
+          }
+        />
+        Dividir la práctica por apartados
+      </label>
+      {sectionNames.includes("") && (
+        <small>
+          Completá el campo Apartado en cada pregunta para definir cuántas se
+          sortean de cada banco.
+        </small>
+      )}
+      {sectioned && (
+        <>
+          <small>
+            Se guarda el avance al terminar cada apartado. Elegí hasta 50
+            ejercicios en total.
+          </small>
+          {configured.map(({ name, count }, i) => {
+            const available =
+              sectionSizes.find((x) => x.name === name)?.available || 0;
+            return (
+              <div className="row spread" key={name}>
+                <label>
+                  {i + 1}. {name} · {available} disponibles
+                  <input
+                    type="number"
+                    min={1}
+                    max={available}
+                    value={count || ""}
+                    required
+                    onChange={(e) =>
+                      changeSections(
+                        configured.map((q, j) =>
+                          j === i ? { ...q, count: +e.target.value } : q,
+                        ),
+                      )
+                    }
+                  />
+                </label>
+                {i > 0 && (
+                  <button
+                    className="secondary"
+                    type="button"
+                    onClick={() => {
+                      const order = [...configured];
+                      order.splice(i, 1);
+                      order.splice(i - 1, 0, configured[i]);
+                      changeSections(order);
+                    }}
+                  >
+                    Subir apartado
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          {sectionError && !sectionNames.includes("") && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() =>
+                changeSections(
+                  sectionSizes.map(({ name, available }) => ({
+                    name,
+                    count: Math.min(
+                      available,
+                      configured.find((q) => q.name === name)?.count || 1,
+                    ),
+                  })),
+                )
+              }
+            >
+              Actualizar apartados según las preguntas
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
   function update(patch: Partial<Draft>) {
     set({ ...draft, ...patch });
     setEdited(true);
@@ -173,7 +295,7 @@ export function Editor({
         className="stack"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!small && !invalid) save(true);
+          if (!small && !invalid && !sectionError) save(true);
         }}
       >
         <div className="toolrow">
@@ -282,6 +404,7 @@ export function Editor({
                 {separate ? clean.examQuestions.length : "compartida"}
               </button>
             </div>
+            {!exam && sectionControls}
             {exam && !separate ? (
               <p>
                 Se usa el banco de práctica. Para separar el examen, agregá
@@ -296,6 +419,7 @@ export function Editor({
                     min={1}
                     max={50}
                     type="number"
+                    readOnly={sectioned && !exam}
                     value={count || ""}
                     onChange={(e) =>
                       update(
@@ -512,7 +636,7 @@ export function Editor({
                 </details>
               ))}
             </div>
-            {bank.length < 50 && (
+            {bank.length < 200 && (
               <button
                 className="secondary"
                 type="button"
@@ -540,9 +664,11 @@ export function Editor({
           <ErrorText
             error={
               task.error ||
-              (small
-                ? "Agregá más preguntas o reducí la cantidad por intento."
-                : "")
+              (sectionError
+                ? "Revisá el nombre y la cantidad de cada apartado."
+                : small
+                  ? "Agregá más preguntas o reducí la cantidad por intento."
+                  : "")
             }
           />
           {invalid && !small && (
@@ -561,7 +687,7 @@ export function Editor({
               <Save size={17} />
               Guardar borrador
             </button>
-            <button disabled={task.busy || invalid || small}>
+            <button disabled={task.busy || invalid || small || sectionError}>
               {task.busy ? "Guardando…" : "Publicar sesión"}
             </button>
           </div>
@@ -615,7 +741,12 @@ function Preview({ draft, exam }: { draft: Draft; exam: boolean }) {
         Vista previa de {exam ? "evaluación" : "práctica"}. Las respuestas no
         crean intentos.
       </small>
-      {bank
+      {(!exam && draft.practiceSections?.length
+        ? draft.practiceSections.flatMap((s) =>
+            bank.filter((q) => q.section?.trim() === s.name).slice(0, s.count),
+          )
+        : bank
+      )
         .slice(
           0,
           exam

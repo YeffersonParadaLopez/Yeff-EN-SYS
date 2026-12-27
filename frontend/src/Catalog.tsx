@@ -403,12 +403,13 @@ export function readBatch(text: string, csv: boolean): Draft[] {
       (l) =>
         typeof l?.title !== "string" ||
         !Array.isArray(l.questions) ||
-        l.questions.length > 50,
+        l.questions.length > 200 ||
+        (l.examQuestions?.length || 0) > 200,
     )
   )
     throw new ApiError(
       400,
-      "Se espera una lista de sesiones con título y hasta 50 preguntas por banco.",
+      "Se espera una lista de sesiones con título y hasta 200 preguntas por banco.",
     );
   return lessons;
 }

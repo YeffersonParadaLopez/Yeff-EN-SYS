@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ContentMigrationTest {
     @Test
-    void v4PreservesOldQuestionsAttemptsAnswersAndPositions() {
+    void updatePreservesOldQuestionsAttemptsAnswersAndPositions() {
         var ds = new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=Oracle;DB_CLOSE_DELAY=-1", "sa", "");
         Flyway.configure().dataSource(ds).target("2").load().migrate();
         var db = new JdbcTemplate(ds);
@@ -35,7 +35,7 @@ class ContentMigrationTest {
                 INSERT INTO attempt_item(attempt_id, item_no, question_id, response_text, is_correct)
                 VALUES(4, 1, 3, 'Hello', 1)
                 """);
-        Flyway.configure().dataSource(ds).target("4").load().migrate();
+        Flyway.configure().dataSource(ds).target("7").load().migrate();
         int matches = db.queryForObject("""
                 SELECT COUNT(*) FROM learning_attempt a
                 JOIN lesson l ON l.id = a.lesson_id
@@ -43,7 +43,8 @@ class ContentMigrationTest {
                 JOIN attempt_item i ON i.attempt_id = a.id
                 JOIN bank_question q ON q.id = i.question_id AND q.version_no = r.version_no
                 WHERE l.display_order = 2 AND l.current_version = 1 AND r.title = 'Saludos'
-                  AND a.voided_at IS NULL AND i.response_text = 'Hello' AND i.is_correct = 1 AND i.pending_review = 0
+                  AND a.voided_at IS NULL AND a.practice_step = 1 AND a.practice_total = 1
+                  AND r.practice_sections_json IS NULL AND i.response_text = 'Hello' AND i.is_correct = 1 AND i.pending_review = 0
                 """, Integer.class);
         assertThat(matches).isOne();
     }
