@@ -6,6 +6,10 @@ services:
     environment:
       SERVER_ADDRESS: 0.0.0.0
       YEFF_ADMIN_PASSWORD: ${YEFF_ADMIN_PASSWORD:-}
+      YEFF_API_DOCS: ${YEFF_API_DOCS:-false}
+      YEFF_BUNNY_LIBRARY: ${YEFF_BUNNY_LIBRARY:-}
+      YEFF_BUNNY_KEY: ${YEFF_BUNNY_KEY:-}
+      YEFF_BUNNY_TOKEN: ${YEFF_BUNNY_TOKEN:-}
     volumes:
       - academia-local:/app/data
     security_opt:

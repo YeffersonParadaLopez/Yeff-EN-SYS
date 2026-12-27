@@ -19,6 +19,17 @@ class StudentController {
         this.queries = queries;
     }
 
+    @GetMapping("/blocks")
+    List<StudentBlock> blocks(Principal principal) {
+        return queries.blocks(principal.getName());
+    }
+
+    @PostMapping("/attempts/{id}/exit")
+    @ResponseStatus(NO_CONTENT)
+    void exit(Principal principal, @PathVariable long id, @RequestBody @Valid Exit event) {
+        attempts.exit(principal.getName(), id, event);
+    }
+
     @GetMapping("/lessons")
     List<StudentLesson> lessons(Principal principal) {
         return queries.lessons(principal.getName());

@@ -98,7 +98,7 @@ async function start(page: Page, action: string, mode: Mode, template: Draft) {
   const ids = new Set(attempt.questions.map((q) => q.id));
   expect(ids.size).toBe(attempt.questions.length);
   const selected = attempt.questions.map((q) => {
-    expect(Object.keys(q).sort()).toEqual(["id", "prompt"]);
+    expect(Object.keys(q).sort()).toEqual(["id", "options", "prompt", "section", "type"]);
     const source = template.questions.find((item) => item.prompt === q.prompt);
     if (!source)
       throw Error("La consigna no pertenece a la plantilla publicada");

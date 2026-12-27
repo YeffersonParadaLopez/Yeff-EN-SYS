@@ -8,6 +8,9 @@ import {
   Plus,
   UserPlus,
   Users,
+  ShieldCheck,
+  ChartNoAxesCombined,
+  ClipboardCheck,
 } from "lucide-react";
 import { post, useList, useTask } from "./api";
 import {
@@ -20,10 +23,14 @@ import {
   Success,
 } from "./ui";
 import type { Group, Student } from "./domain";
-import { Editor } from "./Editor";
+import { Access } from "./Access";
+import { CatalogPanel } from "./Catalog";
+import { Oversight, Reports } from "./Reports";
+import "./academy.css";
 
-type Dialog = "group" | "student" | "editor" | Student | null;
-type Panel = "alumnos" | "sesiones" | "repasos";
+type Dialog = "group" | "student" | Student | null;
+type Panel =
+  "alumnos" | "sesiones" | "repasos" | "accesos" | "revision" | "informes";
 export function Teacher() {
   const { items, error, loading, refresh } = useList<Group>("teacher/groups");
   const [modal, setModal] = useState<Dialog>(null),
@@ -97,7 +104,11 @@ export function Teacher() {
                   </option>
                 ))}
               </select>
-              <p>Bloque 1 · {group.lessons.length} de 30 sesiones publicadas</p>
+              <p>
+                {group.blocks?.find((b) => b.number === group.activeBlock)
+                  ?.title ?? "Bloque 1"}{" "}
+                · {group.lessons.length} de 30 sesiones publicadas
+              </p>
             </div>
             <img src="/plane.svg" alt="" />
           </section>
@@ -107,6 +118,9 @@ export function Teacher() {
                 ["alumnos", "Alumnos", Users, group.students.length],
                 ["sesiones", "Sesiones", BookOpen, group.lessons.length],
                 ["repasos", "Repasos", MessagesSquare, group.reviews.length],
+                ["revision", "Revisión", ClipboardCheck, null],
+                ["informes", "Informes", ChartNoAxesCombined, null],
+                ["accesos", "Accesos", ShieldCheck, null],
               ] as const
             ).map(([id, title, Icon, count]) => (
               <button
@@ -117,41 +131,23 @@ export function Teacher() {
               >
                 <Icon size={18} />
                 {title}
-                <span>{count}</span>
+                {count !== null && <span>{count}</span>}
               </button>
             ))}
           </div>
-          {panel === "sesiones" ? (
-            <section className="card">
-              <div className="heading">
-                <h2>Sesiones publicadas</h2>
-                <button
-                  disabled={group.lessons.length >= 30}
-                  onClick={() => open("editor")}
-                >
-                  <Plus size={18} />
-                  Nueva sesión
-                </button>
-              </div>
-              {!group.lessons.length && (
-                <p>
-                  Creá preguntas o usá la plantilla de saludos y presentaciones.
-                </p>
-              )}
-              {group.lessons.map((l) => (
-                <div className="row" key={l.id}>
-                  <div className="tile">
-                    {String(l.position).padStart(2, "0")}
-                  </div>
-                  <div>
-                    <h3>{l.title}</h3>
-                    <p>
-                      {l.questionCount} por intento · {l.bankSize} en el banco
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </section>
+          {panel === "accesos" ? (
+            <Access key={group.id} groupId={group.id} />
+          ) : panel === "informes" ? (
+            <Reports key={group.id} group={group} />
+          ) : panel === "revision" ? (
+            <Oversight key={group.id} group={group} refresh={refresh} />
+          ) : panel === "sesiones" ? (
+            <CatalogPanel
+              key={group.id}
+              group={group}
+              groups={items || []}
+              refresh={refresh}
+            />
           ) : panel === "repasos" ? (
             <Reviews group={group} refresh={refresh} />
           ) : (
@@ -225,13 +221,6 @@ export function Teacher() {
           group={group}
           close={close}
           done={() => after("Alumno inscrito. Podés continuar en Sesiones.")}
-        />
-      )}
-      {group && modal === "editor" && (
-        <Editor
-          group={group}
-          close={close}
-          done={() => after("Sesión publicada para tu clase.", "sesiones")}
         />
       )}
       {group && modal && typeof modal === "object" && (
