@@ -2,6 +2,10 @@
 
 Todas las rutas llevan el prefijo `/api`. Por ejemplo, para ver las clases usá `GET /api/teacher/groups`. Reemplazá las llaves de la ruta por identificadores. Los cuerpos usan JSON salvo los fragmentos de video. Un código 200 devuelve datos y un 204 deja el cuerpo vacío. Los ejemplos abreviados entre llaves enumeran campos.
 
+## OpenAPI y Swagger
+
+Con el servidor detenido, iniciá con `YEFF_API_DOCS=true bash scripts/iniciar.sh` y entrá como profesor. Desde ese navegador abrí [Swagger UI](http://127.0.0.1:8080/swagger-ui/index.html) o [el esquema JSON](http://127.0.0.1:8080/v3/api-docs). La documentación está deshabilitada por defecto. Swagger permite ejecutar lecturas. El esquema se genera desde los controladores con [springdoc](https://springdoc.org/). Para los cuerpos de escritura y las reglas de negocio usá las tablas siguientes.
+
 ## Acceso y sesión
 
 1. Consultá `GET /api/auth/csrf` y conservá la cookie de sesión.
@@ -125,6 +129,7 @@ El servidor identifica al alumno por la sesión y verifica su inscripción. En l
 | `POST /student/lessons/{id}/start` | 200 · `{attemptId, mode, questions, enforceExit}`. Cada pregunta incluye `{id, prompt, type, options, section}`. |
 | `POST /student/attempts/{id}/answer` | `{"questionId":12,"answer":"Hi"}` devuelve 200 con `{correct, expected, explanation, finished}` en práctica o refuerzo. |
 | `POST /student/attempts/{id}/submit` | `{"answers":[{"questionId":13,"answer":"Hello"}]}` devuelve 200 con `{lessonId, attemptId, correct, total, passed, pending, feedback}`. Cada corrección incluye `{questionId, correct, expected, explanation, pending}`. |
+| `GET /student/attempts/{id}/feedback` | 200 · Correcciones del examen calificado del propio alumno en el bloque activo. Solo se indica una variante esperada para los errores. 404 si sigue abierto, anulado, pendiente o inaccesible. |
 | `POST /student/attempts/{id}/questions/{questionId}/review` | 204 · Pide repaso incluso tras aprobar. Una solicitud pendiente por alumno, clase y tema. |
 | `POST /student/attempts/{id}/study` | 204 · Registra un pulso de actividad. Cada intervalo aporta hasta 25 segundos. |
 | `POST /student/attempts/{id}/exit` | `{reason}` de hasta 100 caracteres. 204 · Anula solo el intento abierto si la regla del grupo está activa. |

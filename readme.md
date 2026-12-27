@@ -1,8 +1,10 @@
 # Yeff-EN-SYS
 
-**Parte 1 · De una clase vacía a la primera nota**
+**0.2.0 · Plataforma de práctica de inglés para uso local**
 
-Aplicación de desarrollo local para una academia de inglés. Un profesor crea una clase, inscribe a un alumno ficticio y publica una sesión. El alumno practica, se evalúa y puede pedir ayuda. El profesor ve el resultado y atiende la solicitud.
+Academia con paneles de profesor y alumno. Permite gestionar grupos, bloques y bancos por apartado, publicar lecciones con video, calificar evaluaciones al 80 %, asignar refuerzos y organizar la semana de repaso. Funciona sin IA ni servicios externos en modo local.
+
+[Manual de uso](docs/manual.md) · [Accesos](docs/acceso.md) · [Respaldo cifrado](docs/respaldo.md) · [Operación](docs/despliegue.md) · [Cambios](CHANGELOG.md)
 
 Usá cuentas ficticias. Esta versión todavía necesita validación antes de un piloto con alumnos.
 
@@ -24,7 +26,7 @@ El archivo `frontend/index.html` se sirve a través del proyecto compilado. Los 
 ## Recorrido de prueba
 
 1. Como **profesor**, presioná **Crear clase** y después **Agregar alumno**. Elegí un nombre ficticio y una contraseña distinta.
-2. En **Sesiones**, presioná **Nueva sesión** y **Usar plantilla**. Revisá las diez preguntas, cinco por intento. Podés escribir otras consignas y variantes. **Publicar sesión** deja la actividad disponible para la clase. En esta versión no se puede modificar después.
+2. En **Sesiones**, presioná **Nueva sesión** y **Usar plantilla**. Revisá las diez preguntas, cinco por intento. Podés escribir otras consignas y variantes. **Publicar sesión** deja la actividad disponible para la clase. Las modificaciones posteriores generan versiones nuevas.
 3. En una ventana privada del navegador, abrí la misma dirección y entrá con la nueva cuenta. La ventana normal conserva el perfil del profesor.
 4. Completá la práctica. Para rellenar un espacio escribí solo la palabra que falta. En las frases completas de la plantilla, omití el punto final. Probá **Pedir repaso en clase** incluso si acertaste.
 5. Volvé a tus sesiones e iniciá la evaluación. Con 4 de 5 aprobás. Con 3 de 5 tenés que completar ejercicios de los temas fallados antes de repetir.
@@ -56,10 +58,8 @@ bash scripts/verificar.sh
 
 El script instala las versiones del archivo de bloqueo, corre Vitest, compila, ejecuta JUnit y prueba el JAR en Playwright. La primera ejecución puede descargar Chromium. Para utilizar un navegador instalado, definí `CHROMIUM_PATH` con la ruta completa del ejecutable. Las pruebas usan una base en memoria y el puerto 18083.
 
-## Límites de esta parte
+## Alcance y material del profesor
 
-- Un bloque inicial por grupo y hasta 30 sesiones. Las sesiones publicadas son accesibles y las posiciones vacías aparecen bloqueadas. Quedan pendientes alternar bloques, mantener borradores entre visitas, versionar ediciones, duplicar y archivar.
-- Una práctica escrita y un examen comparten banco. El servidor rota según historial y distribuye temas y dificultad en los empates. Un banco pequeño obliga a repetir preguntas. Falta validar la equivalencia pedagógica entre pruebas.
-- Se aceptan variantes explícitas, se normalizan mayúsculas y espacios y se conserva la puntuación. Las respuestas que no coinciden cuentan como incorrectas. La revisión humana de textos abiertos se incorporará antes de usarlos con alumnos.
-- El refuerzo termina al responder todas sus preguntas. Sigue pendiente exigir dominio dentro de cada apartado configurable. Hoy un intento abierto se recupera al volver. El navegador pierde las respuestas de examen sin entregar si se recarga.
-- Quedan pendientes la sesión completa con video, las herramientas avanzadas de cuentas y dispositivos, la política de salidas, los informes y la validación con 30 alumnos. No hay despliegue público.
+Se admite un bloque activo por clase y hasta 30 sesiones por bloque. Para usar la carpeta privada del docente, creá una clase vacía y abrí **Sesiones** → **Importar**. El banco curricular, sus respuestas y los videos no se incluyen en el repositorio público. La plantilla de demostración es independiente. No guardés material sensible en el directorio de recursos del navegador.
+
+El modo local usa H2 y videos MP4 en disco. La integración con Oracle Free se ensaya con Docker. Para usar Bunny Stream o el servidor de un piloto, revisá [la guía operativa](docs/despliegue.md). No hay despliegue público. El tiempo de 90 minutos es configurable y orientativo. Un navegador autorizado identifica una instalación con cookie y no garantiza un dispositivo físico único. Las salidas detectadas requieren interpretación docente.

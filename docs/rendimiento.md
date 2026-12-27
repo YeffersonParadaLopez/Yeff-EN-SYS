@@ -47,3 +47,7 @@ La salida muestra la huella del JAR, los recursos disponibles, los recuentos y l
 - La huella SHA-256 del ejecutable medido fue `af91ac0008e9bc3d1d17d8ca93110ea4ff262faab33de4fe3f44661cdc7cd119`. Esta tabla documenta una corrida. La carga simultánea del equipo y el calentamiento de Java cambian los tiempos.
 - La medición cubre la API local con datos ficticios. Quedan fuera el navegador, las redes móviles, HTTPS, el almacenamiento en disco, la instancia Oracle y la reproducción o carga de video. El resultado tampoco establece una capacidad sostenida ni el tiempo de arranque de un video.
 - Antes del piloto conviene repetir el recorrido en un entorno autorizado equivalente al alojamiento elegido, con el límite de conexiones previsto. Medir por separado el inicio del video, la espera de conexiones y el consumo de memoria durante una sesión completa.
+
+## Repetición sobre el ejecutable de ocho migraciones
+
+El JAR de la entrega 0.2.0 con SHA-256 `60819c9b81598350344c006aaecd225936391f4c4a5e47d43576b66fae55ce55` volvió a completar 30 de 30 recorridos con 30 calificaciones correctas y 660 solicitudes sin error. El p95 de ingreso fue de 941,1 ms y el de entrega de 54,3 ms. El máximo residente de la JVM llegó a 437,2 MiB. Las diferencias entre ejecuciones breves varían con el entorno.

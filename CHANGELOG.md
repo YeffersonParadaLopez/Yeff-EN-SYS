@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.2.0 · Desarrollo local · 2026-12-27
+
+- Cuentas suspendibles, restablecimiento, control por navegador, cierre de sesiones y eventos de acceso.
+- Bloques por clase, borradores, versiones, duplicación, importación, archivo y vista previa.
+- Apartados con cuota, bancos separados, variantes, errores frecuentes, revisión docente y refuerzos dirigidos.
+- Videos privados con carga reanudable local, vista previa y autorización opcional de Bunny Stream pendiente de prueba externa.
+- Política de salidas, revisión de incidentes, historial de correcciones, promedios y plan de repaso imprimible.
+- Migraciones V3 a V8, documentación OpenAPI opcional, pruebas de carga, respaldo cifrado y recuperación. Integración continua con Oracle Free.
+
 ## 0.1.0 · Desarrollo local · 2026-12-27
 
 - Incorporados los perfiles de profesor y alumno con acceso por sesión y cambio de contraseña.
