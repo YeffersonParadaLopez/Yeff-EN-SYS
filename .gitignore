@@ -21,3 +21,12 @@ coverage/
 playwright-report/
 test-results/
 __pycache__/
+
+# Material docente, cuentas, copias y multimedia privados
+bloque*.json
+Guia-docente.md
+*.mp4
+*.gpg
+*.csv
+*.zip
+private/

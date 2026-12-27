@@ -23,8 +23,10 @@ public class UserService implements UserDetailsService {
 
     private final JdbcTemplate db;
     private final PasswordEncoder passwords;
+    private final AccessLog log;
 
-    public UserService(JdbcTemplate db, PasswordEncoder passwords) {
+    UserService(JdbcTemplate db, PasswordEncoder passwords, AccessLog log) {
+        this.log = log;
         this.db = db;
         this.passwords = passwords;
     }
@@ -76,20 +78,23 @@ public class UserService implements UserDetailsService {
     @Override
     public Account loadUserByUsername(String username) {
         return db.query("""
-                SELECT username, display_name, role, enabled, password_hash, credential_version
+                SELECT id, username, display_name, role, enabled, password_hash, credential_version
                 FROM app_user WHERE username = ?
                 """, (row, index) -> new Account(
-                    row.getString("username"), row.getString("display_name"), row.getString("role"),
+                    row.getLong("id"), row.getString("username"), row.getString("display_name"), row.getString("role"),
                     row.getInt("enabled") == 1, row.getString("password_hash"), row.getLong("credential_version")
                 ), normalized(username)).stream().findFirst()
                 .orElseThrow(() -> new UsernameNotFoundException("Credenciales incorrectas."));
     }
 
-    boolean isCurrent(Account account) {
+    boolean isCurrent(Account account, String browserDigest) {
         return db.queryForObject("""
-                SELECT COUNT(*) FROM app_user
-                WHERE username = ? AND enabled = 1 AND role = ? AND credential_version = ?
-                """, Integer.class, account.getUsername(), account.role, account.version) == 1;
+                SELECT COUNT(*) FROM app_user u
+                WHERE u.id = ? AND u.enabled = 1 AND u.role = ? AND u.credential_version = ?
+                  AND (u.role = 'TEACHER' OR u.device_required = 0 OR EXISTS (
+                       SELECT 1 FROM browser_access d WHERE d.approved_for = u.id
+                        AND d.token_digest = ? AND d.expires_at > CURRENT_TIMESTAMP))
+                """, Integer.class, account.id, account.role, account.version, browserDigest) == 1;
     }
 
     @Transactional
@@ -108,9 +113,11 @@ public class UserService implements UserDetailsService {
         if (changed != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La cuenta cambió. Volvé a iniciar sesión.");
         }
+        db.update("DELETE FROM browser_access WHERE student_id = ? AND approved_for IS NULL", account.id);
+        log.record(account.id, account.id, "CHANGE_PASSWORD");
     }
 
-    private static boolean validPassword(String password) {
+    static boolean validPassword(String password) {
         return password != null && !password.isBlank() && password.length() >= 12 && password.length() <= 128;
     }
 
@@ -120,12 +127,14 @@ public class UserService implements UserDetailsService {
 
     // Spring borra el hash después de autenticar. La versión permite revocar las sesiones anteriores.
     static final class Account extends User {
+        final long id;
         final String displayName;
         final String role;
         final long version;
 
-        Account(String username, String displayName, String role, boolean enabled, String hash, long version) {
+        Account(long id, String username, String displayName, String role, boolean enabled, String hash, long version) {
             super(username, hash, enabled, true, true, true, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
+            this.id = id;
             this.displayName = displayName;
             this.role = role;
             this.version = version;

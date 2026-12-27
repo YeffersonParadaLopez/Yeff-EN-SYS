@@ -62,13 +62,16 @@ class SecurityConfiguration {
             .logout(logout -> logout.disable())
             .headers(headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives(
                 "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; "
-                + "form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'")))
+                + "form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                + "frame-src https://iframe.mediadelivery.net https://player.mediadelivery.net; "
+                + "media-src 'self' blob:; connect-src 'self' https://video.bunnycdn.com")))
             .addFilterAfter(new CurrentAccountFilter(users), SecurityContextHolderFilter.class)
             .authorizeHttpRequests(rules -> rules
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers("/api/auth/me", "/api/auth/password", "/api/auth/logout").authenticated()
+                .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml", "/swagger-ui/**", "/swagger-ui.html", "/webjars/**").hasRole("TEACHER")
                 .requestMatchers("/api/teacher/**").hasRole("TEACHER")
                 .requestMatchers("/api/student/**").hasRole("STUDENT")
                 .requestMatchers("/api/**").denyAll()
