@@ -141,7 +141,9 @@ test("Una salida invalida solo el examen y el profesor resuelve una respuesta ab
     .fill("Hello sirve para saludar.");
   await dialog.getByRole("button", { name: /^Evaluación/ }).click();
   await button(dialog, "Agregar pregunta").click();
-  await dialog.getByLabel("Tipo").selectOption("OPEN");
+  await dialog
+    .getByRole("combobox", { name: "Tipo", exact: true })
+    .selectOption("OPEN");
   await dialog.getByLabel("Tema", { exact: true }).fill("Saludos");
   await dialog
     .getByLabel("Consigna", { exact: true })
